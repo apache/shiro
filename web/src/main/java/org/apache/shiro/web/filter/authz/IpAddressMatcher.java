@@ -50,6 +50,9 @@ public final class IpAddressMatcher {
             nMaskBits = -1;
         }
         requiredAddress = parseAddress(ipAddress);
+        if (i > 0 && (nMaskBits < 0 || nMaskBits > requiredAddress.getAddress().length * Byte.SIZE)) {
+            throw new IllegalArgumentException("Invalid mask length " + nMaskBits + " for IP address " + ipAddress);
+        }
     }
 
     @SuppressWarnings("checkstyle:MagicNumber")
