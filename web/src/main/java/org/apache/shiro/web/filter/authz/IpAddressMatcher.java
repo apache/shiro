@@ -31,6 +31,8 @@ import java.util.Arrays;
  * @since 2.0
  */
 public final class IpAddressMatcher {
+    private static final int BITS_PER_BYTE = 8;
+
     private final int nMaskBits;
     private final InetAddress requiredAddress;
 
@@ -45,11 +47,19 @@ public final class IpAddressMatcher {
         int i = ipAddress.indexOf('/');
         if (i > 0) {
             nMaskBits = Integer.parseInt(ipAddress.substring(i + 1));
+            if (nMaskBits < 0) {
+                throw new IllegalArgumentException("Mask bits cannot be negative: " + nMaskBits);
+            }
             ipAddress = ipAddress.substring(0, i);
         } else {
             nMaskBits = -1;
         }
         requiredAddress = parseAddress(ipAddress);
+        int maxMaskBits = requiredAddress.getAddress().length * BITS_PER_BYTE;
+        if (nMaskBits > maxMaskBits) {
+            throw new IllegalArgumentException(
+                    "Mask bits (" + nMaskBits + ") cannot exceed address length (" + maxMaskBits + ")");
+        }
     }
 
     @SuppressWarnings("checkstyle:MagicNumber")

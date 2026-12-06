@@ -18,6 +18,7 @@ package org.apache.shiro.web.filter.authz;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * @since 2.0
@@ -72,5 +73,23 @@ public class IpAddressMatcherTests {
         matcher = new IpAddressMatcher("192.168.0.159/0");
         assertThat(matcher.matches("123.4.5.6")).isTrue();
         assertThat(matcher.matches("192.168.0.159")).isTrue();
+    }
+
+    @Test
+    void rejectsMaskLongerThanAddressOrNegative() {
+        assertThatThrownBy(() -> new IpAddressMatcher("192.168.1.0/33"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new IpAddressMatcher("2001:db8::/129"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new IpAddressMatcher("192.168.1.0/-1"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new IpAddressMatcher("2001:db8::/-1"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void acceptsBoundaryMasks() {
+        assertThat(new IpAddressMatcher("192.168.1.104/32").matches(ipv4Address)).isTrue();
+        assertThat(new IpAddressMatcher("fe80::21f:5bff:fe33:bd68/128").matches(ipv6Address)).isTrue();
     }
 }
