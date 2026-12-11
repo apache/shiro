@@ -95,9 +95,10 @@ public class AuthorizationAttributeSourceAdvisor extends StaticMethodMatcherPoin
         // The method could be declared in an interface or a superclass without the annotation.
         // Check the implementation and its class the same way SpringAnnotationResolver does,
         // including non-public methods.
-        return targetClass != null
-                && (isAuthzAnnotationPresent(ClassUtils.getMostSpecificMethod(method, targetClass))
-                || isAuthzAnnotationPresent(targetClass));
+        // A null target class means the method's declaring class, per the MethodMatcher contract.
+        Class<?> type = targetClass != null ? targetClass : method.getDeclaringClass();
+        return isAuthzAnnotationPresent(ClassUtils.getMostSpecificMethod(method, type))
+                || isAuthzAnnotationPresent(type);
     }
 
     private boolean isAuthzAnnotationPresent(Class<?> targetClazz) {
