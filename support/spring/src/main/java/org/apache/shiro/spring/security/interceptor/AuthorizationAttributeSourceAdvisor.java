@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.support.StaticMethodMatcherPointcutAdvisor;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.util.ClassUtils;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
@@ -87,25 +88,16 @@ public class AuthorizationAttributeSourceAdvisor extends StaticMethodMatcherPoin
      */
     @Override
     public boolean matches(Method method, Class<?> targetClass) {
-        Method m = method;
-
-        if (isAuthzAnnotationPresent(m)) {
+        if (isAuthzAnnotationPresent(method)) {
             return true;
         }
 
-        //The 'method' parameter could be from an interface that doesn't have the annotation.
-        //Check to see if the implementation has it.
-        if (targetClass != null) {
-            try {
-                m = targetClass.getMethod(m.getName(), m.getParameterTypes());
-                return isAuthzAnnotationPresent(m) || isAuthzAnnotationPresent(targetClass);
-            } catch (NoSuchMethodException ignored) {
-                //default return value is false.  If we can't find the method, then obviously
-                //there is no annotation, so just use the default return value.
-            }
-        }
-
-        return false;
+        // The method could be declared in an interface or a superclass without the annotation.
+        // Check the implementation and its class the same way SpringAnnotationResolver does,
+        // including non-public methods.
+        return targetClass != null
+                && (isAuthzAnnotationPresent(ClassUtils.getMostSpecificMethod(method, targetClass))
+                || isAuthzAnnotationPresent(targetClass));
     }
 
     private boolean isAuthzAnnotationPresent(Class<?> targetClazz) {
