@@ -67,6 +67,24 @@ class AuthorizationAttributeSourceAdvisorTest {
         }
     }
 
+    @RequiresAuthentication
+    static class SecuredClass {
+        protected void protectedMethod() {
+        }
+
+        void packagePrivateMethod() {
+        }
+    }
+
+    @Test
+    void classAnnotationMatchesNonPublicMethods() throws NoSuchMethodException {
+        var advisor = new AuthorizationAttributeSourceAdvisor();
+        assertThat(advisor.matches(SecuredClass.class.getDeclaredMethod("protectedMethod"), SecuredClass.class))
+                .as("protected method of an annotated class should match").isTrue();
+        assertThat(advisor.matches(SecuredClass.class.getDeclaredMethod("packagePrivateMethod"), SecuredClass.class))
+                .as("package-private method of an annotated class should match").isTrue();
+    }
+
     @Test
     void matches() throws NoSuchMethodException {
         assertThat(new AuthorizationAttributeSourceAdvisor().matches(
