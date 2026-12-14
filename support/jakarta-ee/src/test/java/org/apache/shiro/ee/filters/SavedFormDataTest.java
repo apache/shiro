@@ -128,4 +128,25 @@ class SavedFormDataTest {
         assertThat(deleted.getMaxAge()).isZero();
         verify(response).sendRedirect("/myapp/form");
     }
+
+    @Test
+    void savedRequestAtRootContextUsesRootCookiePath() throws Exception {
+        securityManager.setRememberMeManager(new CookieRememberMeManager());
+        when(servletContext.getAttribute("org.apache.shiro.form-resubmit.secure-cookies")).thenReturn(Boolean.TRUE);
+        when(servletContext.getContextPath()).thenReturn("");
+        when(servletContext.getSessionTimeout()).thenReturn(1);
+        when(request.getContextPath()).thenReturn("");
+        when(request.getRequestURI()).thenReturn("/admin/");
+        FormResubmitSupport.saveRequest(request, response, false);
+        var cookies = ArgumentCaptor.forClass(Cookie.class);
+        verify(response).addCookie(cookies.capture());
+        Cookie saved = cookies.getValue();
+        when(request.getCookies()).thenReturn(new Cookie[] {saved});
+        FormResubmitSupport.redirectToSaved(request, response, (path, req) -> false, "/", false);
+        verify(response, times(2)).addCookie(cookies.capture());
+        Cookie deleted = cookies.getValue();
+        assertThat(saved.getPath()).isEqualTo("/");
+        assertThat(deleted.getPath()).isEqualTo(saved.getPath());
+        verify(response).sendRedirect("/admin/");
+    }
 }
