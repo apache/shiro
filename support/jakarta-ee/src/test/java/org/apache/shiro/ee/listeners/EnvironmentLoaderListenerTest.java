@@ -29,6 +29,8 @@ import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_D
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -82,6 +84,24 @@ class EnvironmentLoaderListenerTest {
 
         assertSecureCookieNotEnforced();
         faces.verifyNoInteractions();
+    }
+
+    /**
+     * A {@link WebEnvironment} on the {@code ServiceLoader} (for example buji-pac4j's) must not
+     * silently replace the Jakarta EE {@link IniEnvironment}.
+     */
+    @Test
+    void iniEnvironmentIsPreferredOverServiceLoadedEnvironment() {
+        assertTrue(new EnvironmentLoaderListener()
+                .preferDefaultWebEnvironmentOverServiceLoader(context));
+    }
+
+    @Test
+    void serviceLoadedEnvironmentWinsWhenJakartaEeIsDisabled() {
+        when(context.getAttribute("org.apache.shiro.ee.disabled")).thenReturn(Boolean.TRUE);
+
+        assertFalse(new EnvironmentLoaderListener()
+                .preferDefaultWebEnvironmentOverServiceLoader(context));
     }
 
     private void assertSecureCookieEnforced() {

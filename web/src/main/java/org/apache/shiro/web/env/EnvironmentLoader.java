@@ -238,6 +238,20 @@ public class EnvironmentLoader {
     }
 
     /**
+     * Whether {@link #getDefaultWebEnvironmentClass(ServletContext)} should take precedence over
+     * a {@link WebEnvironment} found through the {@code ServiceLoader}. The default is
+     * {@code false}; subclasses whose integration only works with their default environment
+     * override this so a service-loaded environment cannot silently disable them. An explicitly
+     * configured {@link #ENVIRONMENT_CLASS_PARAM} still wins either way.
+     *
+     * @param servletContext current servlet context
+     * @return {@code true} to prefer the default environment class over the {@code ServiceLoader}
+     */
+    protected boolean preferDefaultWebEnvironmentOverServiceLoader(ServletContext servletContext) {
+        return false;
+    }
+
+    /**
      * Return the WebEnvironment implementation class to use, based on the order of:
      * <ul>
      *     <li>A custom WebEnvironment class
@@ -258,8 +272,9 @@ public class EnvironmentLoader {
         Class<? extends WebEnvironment> webEnvironmentClass = webEnvironmentClassFromServletContext(servletContext);
         WebEnvironment webEnvironment = null;
 
-        // try service loader next
-        if (webEnvironmentClass == null) {
+        // try service loader next, unless a subclass needs its default environment to win
+        if (webEnvironmentClass == null
+                && !preferDefaultWebEnvironmentOverServiceLoader(servletContext)) {
             webEnvironment = webEnvironmentFromServiceLoader();
         }
 
