@@ -240,7 +240,9 @@ public class FormResubmitSupport {
             Servlets.addResponseCookie(request, response, WebUtils.SAVED_REQUEST_KEY,
                     rememberMeManager.getCipherService().encrypt(path.getBytes(StandardCharsets.UTF_8),
                             rememberMeManager.getEncryptionCipherKey()).toBase64(),
-                    null, request.getContextPath(),
+                    // Root context: an empty cookie Path would scope the cookie to the
+                    // request directory instead of the whole application (RFC 6265 5.2.4).
+                    null, request.getContextPath().isEmpty() ? "/" : request.getContextPath(),
                     // cookie age = session timeout
                     getCookieAge(request, getSecurityManager()));
         }
