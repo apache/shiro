@@ -48,7 +48,7 @@
     <!-- 3rd party support -->
     <feature name="shiro-aspectj" version="${project.version}">
         <feature version="${project.version}">shiro-core</feature>
-        <bundle dependency="true">mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.aspectj/${aspectj.bundle.version}</bundle>
+        <bundle dependency="true">wrap:mvn:org.aspectj/aspectjweaver/${aspectj.version}$Bundle-SymbolicName=org.aspectj.weaver&amp;Bundle-Version=${aspectj.version}&amp;Export-Package=org.aspectj.*;version=${aspectj.version}</bundle>
         <bundle>mvn:org.apache.shiro/shiro-aspectj/${project.version}</bundle>
     </feature>
 
@@ -70,7 +70,15 @@
 
     <feature name="shiro-spring" version="${project.version}">
         <feature version="${project.version}">shiro-web</feature>
-        <feature version="[6,7)">spring</feature>
+        <!-- Karaf has no Spring 7 feature. Spring jars have no OSGi metadata,
+             so they are wrapped with explicit package versions to match the imports of shiro-spring.
+             spring-aop jar contains AOP Alliance API -->
+        <bundle>wrap:mvn:org.springframework/spring-core/${spring.version}$Bundle-SymbolicName=org.springframework.spring-core&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version}</bundle>
+        <bundle>wrap:mvn:org.springframework/spring-expression/${spring.version}$Bundle-SymbolicName=org.springframework.spring-expression&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version}</bundle>
+        <bundle>wrap:mvn:org.springframework/spring-beans/${spring.version}$Bundle-SymbolicName=org.springframework.spring-beans&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version}</bundle>
+        <bundle>wrap:mvn:org.springframework/spring-aop/${spring.version}$Bundle-SymbolicName=org.springframework.spring-aop&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version},org.aopalliance.*;version=1.0.0</bundle>
+        <bundle>wrap:mvn:org.springframework/spring-context/${spring.version}$Bundle-SymbolicName=org.springframework.spring-context&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version}</bundle>
+        <bundle>wrap:mvn:org.springframework/spring-context-support/${spring.version}$Bundle-SymbolicName=org.springframework.spring-context-support&amp;Bundle-Version=${spring.version}&amp;Export-Package=org.springframework.*;version=${spring.version}</bundle>
         <bundle>mvn:org.apache.shiro/shiro-spring/${project.version}</bundle>
     </feature>
 

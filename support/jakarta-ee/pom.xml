@@ -73,7 +73,7 @@
         <dependency>
             <groupId>org.omnifaces</groupId>
             <artifactId>omnifaces</artifactId>
-            <version>5.5.7</version>
+            <version>5.5.8</version>
         </dependency>
 
         <!-- Test Dependencies -->
