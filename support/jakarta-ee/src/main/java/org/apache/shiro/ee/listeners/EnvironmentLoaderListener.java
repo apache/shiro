@@ -15,6 +15,7 @@ package org.apache.shiro.ee.listeners;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import jakarta.servlet.ServletContext;
@@ -166,7 +167,10 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
     }
 
     private static void modifySessionTrackingConfiguration(ServletContextEvent sce) {
-        Set<SessionTrackingMode> effectiveModes = sce.getServletContext().getEffectiveSessionTrackingModes();
+        // The servlet specification does not guarantee that the returned set is modifiable
+        // (Undertow returns an unmodifiable one), so copy it before adding or removing modes.
+        Set<SessionTrackingMode> effectiveModes =
+                new HashSet<>(sce.getServletContext().getEffectiveSessionTrackingModes());
         if (Boolean.parseBoolean(sce.getServletContext().getInitParameter(SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM))) {
             effectiveModes.add(SessionTrackingMode.URL);
         } else {

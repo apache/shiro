@@ -13,9 +13,12 @@
  */
 package org.apache.shiro.ee.listeners;
 
+import java.util.Collections;
+import java.util.Set;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.SessionCookieConfig;
+import jakarta.servlet.SessionTrackingMode;
 import org.apache.shiro.web.env.WebEnvironment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +85,33 @@ class EnvironmentLoaderListenerTest {
 
         assertSecureCookieNotEnforced();
         faces.verifyNoInteractions();
+    }
+
+    @Test
+    void unmodifiableEffectiveSessionTrackingModesAreCopiedBeforeChanging() {
+        lenient().when(context.getInitParameter(SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM)).thenReturn("false");
+        when(context.getEffectiveSessionTrackingModes()).thenReturn(Collections.unmodifiableSet(
+                Set.of(SessionTrackingMode.COOKIE, SessionTrackingMode.URL)));
+        faces.when(Faces::hasContext).thenReturn(false);
+        when(context.getSessionCookieConfig()).thenReturn(cookieConfig);
+
+        listener.contextInitialized(new ServletContextEvent(context));
+
+        verify(context).setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE));
+    }
+
+    @Test
+    void urlSessionTrackingCanBeEnabledWithUnmodifiableEffectiveModes() {
+        lenient().when(context.getInitParameter(SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM)).thenReturn("false");
+        lenient().when(context.getInitParameter("org.apache.shiro.ee.enable-url-session-tracking")).thenReturn("true");
+        when(context.getEffectiveSessionTrackingModes()).thenReturn(Collections.unmodifiableSet(
+                Set.of(SessionTrackingMode.COOKIE)));
+        faces.when(Faces::hasContext).thenReturn(false);
+        when(context.getSessionCookieConfig()).thenReturn(cookieConfig);
+
+        listener.contextInitialized(new ServletContextEvent(context));
+
+        verify(context).setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE, SessionTrackingMode.URL));
     }
 
     private void assertSecureCookieEnforced() {
