@@ -99,9 +99,13 @@ public class SimpleCredentialsMatcher extends CodecSupport implements Credential
      * @return {@code true} if the {@code tokenCredentials} are equal to the {@code accountCredentials}.
      */
     protected boolean equals(Object tokenCredentials, Object accountCredentials) {
-        if (accountCredentials == null
-                || (isByteSource(accountCredentials) && toBytes(accountCredentials).length == 0)) {
-            // an empty or missing stored credential never matches anything
+        if (accountCredentials == null) {
+            return false;
+        }
+        // convert only once: an InputStream credential can be read a single time
+        byte[] accountBytes = isByteSource(accountCredentials) ? toBytes(accountCredentials) : null;
+        if (accountBytes != null && accountBytes.length == 0) {
+            // an empty stored credential never matches anything
             return false;
         }
         if (LOGGER.isDebugEnabled() && tokenCredentials != null) {
@@ -109,13 +113,12 @@ public class SimpleCredentialsMatcher extends CodecSupport implements Credential
                     + tokenCredentials.getClass().getName() + " and accountCredentials of type ["
                     + accountCredentials.getClass().getName() + "]");
         }
-        if (isByteSource(tokenCredentials) && isByteSource(accountCredentials)) {
+        if (accountBytes != null && isByteSource(tokenCredentials)) {
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug("Both credentials arguments can be easily converted to byte arrays.  Performing "
                         + "array equals comparison");
             }
             byte[] tokenBytes = toBytes(tokenCredentials);
-            byte[] accountBytes = toBytes(accountCredentials);
             return MessageDigest.isEqual(tokenBytes, accountBytes);
         } else {
             return accountCredentials.equals(tokenCredentials);
