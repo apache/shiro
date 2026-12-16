@@ -98,6 +98,7 @@ public class FormResubmitSupport {
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
     private static final String POST_DATA_ATTR_NAME = "org.apache.shiro.ee.post-data";
     private static final String UNLOAD_EVENT = "unload";
+    private static final String UNLOAD_FIELD = OMNIFACES_EVENT_PARAM_NAME + "=" + UNLOAD_EVENT;
 
     static class HttpMethod {
         static final String GET = "GET";
@@ -204,18 +205,12 @@ public class FormResubmitSupport {
      * OmniFaces sends this when a page with {@code @ViewScoped} beans is left.
      * The event is usually in a header, but only in the body when the header can't be sent,
      * e.g. with client-side state saving.
+     * OmniFaces writes the body field as is, so there's nothing to decode, and malformed data can't fail here.
      */
     static boolean isUnloadRequest(HttpServletRequest request) {
         return isPostRequest(request)
-                && (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME)) || hasUnloadEventInBody(request));
-    }
-
-    /**
-     * OmniFaces writes this field as is, so there's nothing to decode, and malformed data can't fail here
-     */
-    private static boolean hasUnloadEventInBody(HttpServletRequest request) {
-        return isFormUrlEncoded(request)
-                && List.of(getPostData(request).split("&")).contains(OMNIFACES_EVENT_PARAM_NAME + "=" + UNLOAD_EVENT);
+                && (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME))
+                || (isFormUrlEncoded(request) && List.of(getPostData(request).split("&")).contains(UNLOAD_FIELD)));
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {
