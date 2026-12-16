@@ -44,6 +44,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import static org.apache.shiro.ee.listeners.IniEnvironment.hasFacesContext;
+import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_HEADER_NAME;
+import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_PARAM_NAME;
 import static org.apache.shiro.web.filter.authz.PortFilter.DEFAULT_HTTP_PORT;
 import static org.apache.shiro.web.filter.authz.PortFilter.HTTP_SCHEME;
 import static org.apache.shiro.web.filter.authz.SslFilter.DEFAULT_HTTPS_PORT;
@@ -94,6 +96,8 @@ public class FormResubmitSupport {
     private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
     private static final String ORIGIN = "Origin";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
+    private static final String POST_DATA_ATTR_NAME = "org.apache.shiro.ee.post-data";
+    private static final String UNLOAD_EVENT = "unload";
 
     static class HttpMethod {
         static final String GET = "GET";
@@ -183,9 +187,34 @@ public class FormResubmitSupport {
                 && httpRequest.getRequestedSessionId() != null;
     }
 
+    /**
+     * The body can only be read once, so it's kept for the rest of the request
+     */
     @SneakyThrows(IOException.class)
     static String getPostData(ServletRequest request) {
-        return request.getReader().lines().collect(Collectors.joining());
+        if (request.getAttribute(POST_DATA_ATTR_NAME) instanceof String postData) {
+            return postData;
+        }
+        String postData = request.getReader().lines().collect(Collectors.joining());
+        request.setAttribute(POST_DATA_ATTR_NAME, postData);
+        return postData;
+    }
+
+    /**
+     * OmniFaces sends this when a page with {@code @ViewScoped} beans is left.
+     * The event is usually in a header, but only in the body when the header can't be sent,
+     * e.g. with client-side state saving.
+     */
+    static boolean isUnloadRequest(HttpServletRequest request) {
+        if (!isPostRequest(request)) {
+            return false;
+        }
+        if (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME))) {
+            return true;
+        }
+        return isFormUrlEncoded(request)
+                && parseFormData(getPostData(request), getFormCharset(request, request.getServletContext()))
+                .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {
