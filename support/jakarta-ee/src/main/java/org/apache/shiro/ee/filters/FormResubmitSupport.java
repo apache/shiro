@@ -210,10 +210,12 @@ public class FormResubmitSupport {
                 && (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME)) || hasUnloadEventInBody(request));
     }
 
+    /**
+     * OmniFaces writes this field as is, so there's nothing to decode, and malformed data can't fail here
+     */
     private static boolean hasUnloadEventInBody(HttpServletRequest request) {
         return isFormUrlEncoded(request)
-                && parseFormData(getPostData(request), getFormCharset(request, request.getServletContext()))
-                .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
+                && List.of(getPostData(request).split("&")).contains(OMNIFACES_EVENT_PARAM_NAME + "=" + UNLOAD_EVENT);
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {

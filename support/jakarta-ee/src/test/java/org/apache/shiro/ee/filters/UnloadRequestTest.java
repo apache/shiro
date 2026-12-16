@@ -27,7 +27,6 @@ import static org.mockito.Mockito.when;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.util.HashMap;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.ee.filters.AuthenticationFilterDelegate.MethodsFromFilter;
@@ -45,8 +44,6 @@ class UnloadRequestTest {
     private HttpServletRequest request;
     @Mock
     private HttpServletResponse response;
-    @Mock
-    private ServletContext servletContext;
     @Mock
     private MethodsFromFilter methods;
 
@@ -68,6 +65,13 @@ class UnloadRequestTest {
     }
 
     @Test
+    void malformedFormIsNotUnload() throws Exception {
+        postBody("note=%");
+
+        assertThat(isUnloadRequest(request)).isFalse();
+    }
+
+    @Test
     void unloadIsAnsweredWithNoContent() throws Exception {
         when(request.getMethod()).thenReturn("POST");
         when(request.getHeader("OmniFaces-Event")).thenReturn("unload");
@@ -85,7 +89,6 @@ class UnloadRequestTest {
         var attributes = new HashMap<String, Object>();
         when(request.getMethod()).thenReturn("POST");
         when(request.getContentType()).thenReturn("application/x-www-form-urlencoded");
-        when(request.getServletContext()).thenReturn(servletContext);
         when(request.getReader()).thenReturn(new BufferedReader(new StringReader(body)));
         when(request.getAttribute(anyString())).thenAnswer(inv -> attributes.get(inv.<String>getArgument(0)));
         doAnswer(inv -> attributes.put(inv.getArgument(0), inv.getArgument(1)))
