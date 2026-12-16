@@ -65,10 +65,10 @@ class UnloadRequestTest {
     }
 
     @Test
-    void malformedFormIsNotUnload() throws Exception {
-        postBody("note=%");
+    void malformedFormDoesNotFail() throws Exception {
+        postBody("note=%&omnifaces.event=unload");
 
-        assertThat(isUnloadRequest(request)).isFalse();
+        assertThat(isUnloadRequest(request)).isTrue();
     }
 
     @Test
