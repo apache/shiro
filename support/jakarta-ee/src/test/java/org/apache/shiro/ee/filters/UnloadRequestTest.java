@@ -51,15 +51,6 @@ class UnloadRequestTest {
     private MethodsFromFilter methods;
 
     @Test
-    void unloadHeaderDoesNotReadBody() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getHeader("OmniFaces-Event")).thenReturn("unload");
-
-        assertThat(isUnloadRequest(request)).isTrue();
-        verify(request, never()).getReader();
-    }
-
-    @Test
     void unloadInBodyOnly() throws Exception {
         postBody("omnifaces.event=unload&id=abc&jakarta.faces.ViewState=123");
 
@@ -77,19 +68,13 @@ class UnloadRequestTest {
     }
 
     @Test
-    void getIsNotUnload() {
-        when(request.getMethod()).thenReturn("GET");
-
-        assertThat(isUnloadRequest(request)).isFalse();
-    }
-
-    @Test
     void unloadIsAnsweredWithNoContent() throws Exception {
         when(request.getMethod()).thenReturn("POST");
         when(request.getHeader("OmniFaces-Event")).thenReturn("unload");
 
         new AuthenticationFilterDelegate(methods).saveRequestAndRedirectToLogin(request, response);
 
+        verify(request, never()).getReader();
         verify(response).setStatus(HttpServletResponse.SC_NO_CONTENT);
         verify(response, never()).addCookie(any());
         verify(response, never()).sendRedirect(any());

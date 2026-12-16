@@ -206,12 +206,11 @@ public class FormResubmitSupport {
      * e.g. with client-side state saving.
      */
     static boolean isUnloadRequest(HttpServletRequest request) {
-        if (!isPostRequest(request)) {
-            return false;
-        }
-        if (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME))) {
-            return true;
-        }
+        return isPostRequest(request)
+                && (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME)) || hasUnloadEventInBody(request));
+    }
+
+    private static boolean hasUnloadEventInBody(HttpServletRequest request) {
         return isFormUrlEncoded(request)
                 && parseFormData(getPostData(request), getFormCharset(request, request.getServletContext()))
                 .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
