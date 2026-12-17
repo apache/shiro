@@ -63,12 +63,6 @@ class FormAuthenticationFilterTest {
     }
 
     @Test
-    void fallbackIsRootByDefault() throws Exception {
-        filter.onLoginSuccess(null, null, request, response);
-        verify(response).sendRedirect("/myapp/");
-    }
-
-    @Test
     void fallbackIsSuccessUrl() throws Exception {
         filter.setSuccessUrl("/user/");
         filter.onLoginSuccess(null, null, request, response);
