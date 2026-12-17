@@ -424,7 +424,8 @@ public class FormResubmitSupport {
             redirectPath = referer;
         }
         if (useFallback) {
-            doFacesRedirect(request, response, request.getContextPath() + fallbackPath);
+            doFacesRedirect(request, response,
+                    fallbackPath.startsWith("/") ? request.getContextPath() + fallbackPath : fallbackPath);
         } else {
             doFacesRedirect(request, response, redirectPath);
         }

@@ -68,4 +68,11 @@ class FormAuthenticationFilterTest {
         filter.onLoginSuccess(null, null, request, response);
         verify(response).sendRedirect("/myapp/user/");
     }
+
+    @Test
+    void absoluteSuccessUrl() throws Exception {
+        filter.setSuccessUrl("https://example.com/home");
+        filter.onLoginSuccess(null, null, request, response);
+        verify(response).sendRedirect("https://example.com/home");
+    }
 }
