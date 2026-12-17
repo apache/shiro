@@ -157,15 +157,15 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
     }
 
     /**
-     * The Jakarta EE integration only works with {@link IniEnvironment}, so it must win over a
-     * {@link WebEnvironment} registered through the {@code ServiceLoader} (for example by
-     * buji-pac4j): that environment extends {@code IniWebEnvironment} and would silently disable
-     * the CDI bean lookup, form resubmit and cipher key supplier of this module. An explicitly
-     * configured {@code shiroEnvironmentClass} still takes precedence.
+     * The Jakarta EE integration only works with {@link IniEnvironment}, so the {@code ServiceLoader}
+     * lookup is disabled unless Jakarta EE support is turned off. Otherwise a service-loaded
+     * {@link WebEnvironment} (for example buji-pac4j's, which extends {@code IniWebEnvironment})
+     * would silently disable the CDI bean lookup, form replay and cipher key supplier of this module.
+     * An explicitly configured {@code shiroEnvironmentClass} still takes precedence.
      */
     @Override
-    protected boolean preferDefaultWebEnvironmentOverServiceLoader(ServletContext servletContext) {
-        return !isShiroEEDisabled(servletContext);
+    protected boolean isServiceLoaderEnabled(ServletContext servletContext) {
+        return isShiroEEDisabled(servletContext);
     }
 
     @Override

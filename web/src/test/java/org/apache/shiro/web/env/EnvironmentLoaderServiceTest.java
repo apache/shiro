@@ -106,13 +106,13 @@ public class EnvironmentLoaderServiceTest {
     }
 
     @Test
-    void preferDefaultOverServiceLoaderTest() {
+    void serviceLoaderDisabledTest() {
         ServletContext servletContext = mock(ServletContext.class);
 
         EnvironmentLoader environmentLoader = new EnvironmentLoader() {
             @Override
-            protected boolean preferDefaultWebEnvironmentOverServiceLoader(ServletContext ctx) {
-                return true;
+            protected boolean isServiceLoaderEnabled(ServletContext ctx) {
+                return false;
             }
 
             @Override
