@@ -44,7 +44,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import static org.apache.shiro.ee.listeners.IniEnvironment.hasFacesContext;
-import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_HEADER_NAME;
 import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_PARAM_NAME;
 import static org.apache.shiro.web.filter.authz.PortFilter.DEFAULT_HTTP_PORT;
 import static org.apache.shiro.web.filter.authz.PortFilter.HTTP_SCHEME;
@@ -96,7 +95,6 @@ public class FormResubmitSupport {
     private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
     private static final String ORIGIN = "Origin";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
-    private static final String POST_DATA_ATTR_NAME = "org.apache.shiro.ee.post-data";
     private static final String UNLOAD_EVENT = "unload";
 
     static class HttpMethod {
@@ -187,30 +185,20 @@ public class FormResubmitSupport {
                 && httpRequest.getRequestedSessionId() != null;
     }
 
-    /**
-     * The body can only be read once, so it's kept for the rest of the request
-     */
     @SneakyThrows(IOException.class)
     static String getPostData(ServletRequest request) {
-        if (request.getAttribute(POST_DATA_ATTR_NAME) instanceof String postData) {
-            return postData;
-        }
-        String postData = request.getReader().lines().collect(Collectors.joining());
-        request.setAttribute(POST_DATA_ATTR_NAME, postData);
-        return postData;
+        return request.getReader().lines().collect(Collectors.joining());
     }
 
     /**
      * OmniFaces sends this when a page with {@code @ViewScoped} beans is left.
-     * The event is usually in a header, but only in the body when the header can't be sent,
-     * e.g. with client-side state saving.
-     * {@link Servlets#toParameterMap(String)} doesn't fail on malformed data, unlike {@link #parseFormData}.
+     * Since OmniFaces 5.5.9 the event is always in the query string,
+     * so the body doesn't need to be read.
      */
     static boolean isUnloadRequest(HttpServletRequest request) {
         return isPostRequest(request)
-                && (UNLOAD_EVENT.equals(request.getHeader(OMNIFACES_EVENT_HEADER_NAME))
-                || (isFormUrlEncoded(request) && Servlets.toParameterMap(getPostData(request))
-                        .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT)));
+                && Servlets.toParameterMap(Objects.requireNonNullElse(request.getQueryString(), ""))
+                        .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {
