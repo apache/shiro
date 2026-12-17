@@ -54,6 +54,11 @@ public class LogoutFilter extends org.apache.shiro.web.filter.authc.LogoutFilter
         }
 
         @Override
+        public String getSuccessUrl() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean preHandle(ServletRequest request, ServletResponse response) throws Exception {
             return LogoutFilter.super.preHandle(request, response);
         }
