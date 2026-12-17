@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import static org.apache.shiro.ee.listeners.IniEnvironment.hasFacesContext;
+import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_PARAM_NAME;
 import static org.apache.shiro.web.filter.authz.PortFilter.DEFAULT_HTTP_PORT;
 import static org.apache.shiro.web.filter.authz.PortFilter.HTTP_SCHEME;
 import static org.apache.shiro.web.filter.authz.SslFilter.DEFAULT_HTTPS_PORT;
@@ -94,6 +95,7 @@ public class FormResubmitSupport {
     private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
     private static final String ORIGIN = "Origin";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
+    private static final String UNLOAD_EVENT = "unload";
 
     static class HttpMethod {
         static final String GET = "GET";
@@ -665,6 +667,17 @@ public class FormResubmitSupport {
         }
 
         return originMatchesRequest(request, request.getHeader(ORIGIN));
+    }
+
+    /**
+     * OmniFaces sends unload request when a user navigates away from a page with {@code @ViewScoped} beans.
+     * Since OmniFaces 5.5.9, the event always sends the query string,
+     * so the body doesn't need to be read.
+     */
+    static boolean isUnloadRequest(HttpServletRequest request) {
+        return isPostRequest(request)
+                && Servlets.toParameterMap(Objects.requireNonNullElse(request.getQueryString(), ""))
+                .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
     }
 
     static boolean originMatchesRequest(HttpServletRequest request, String originHeader) {
