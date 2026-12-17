@@ -108,7 +108,6 @@ public class EnvironmentLoaderServiceTest {
     @Test
     void preferDefaultOverServiceLoaderTest() {
         ServletContext servletContext = mock(ServletContext.class);
-        when(servletContext.getInitParameter(EnvironmentLoader.ENVIRONMENT_CLASS_PARAM)).thenReturn(null);
 
         EnvironmentLoader environmentLoader = new EnvironmentLoader() {
             @Override
