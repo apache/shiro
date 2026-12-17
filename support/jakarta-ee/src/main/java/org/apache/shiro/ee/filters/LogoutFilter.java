@@ -13,10 +13,12 @@
  */
 package org.apache.shiro.ee.filters;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.ee.filters.AuthenticationFilterDelegate.MethodsFromFilter;
 
 import static org.apache.shiro.ee.filters.FormResubmitSupport.getReferer;
-
+import static org.apache.shiro.ee.filters.FormResubmitSupport.isPostRequest;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.shouldSavePostData;
 import org.apache.shiro.ee.filters.Forms.FallbackPredicate;
 
 import jakarta.servlet.ServletRequest;
@@ -55,6 +57,10 @@ public class LogoutFilter extends org.apache.shiro.web.filter.authc.LogoutFilter
 
         @Override
         public boolean preHandle(ServletRequest request, ServletResponse response) throws Exception {
+            if (isPostOnlyLogout() && isPostRequest(request) && !shouldSavePostData(WebUtils.toHttp(request))) {
+                WebUtils.toHttp(response).setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return false;
+            }
             return LogoutFilter.super.preHandle(request, response);
         }
 
