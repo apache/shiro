@@ -190,17 +190,6 @@ public class FormResubmitSupport {
         return request.getReader().lines().collect(Collectors.joining());
     }
 
-    /**
-     * OmniFaces sends this when a page with {@code @ViewScoped} beans is left.
-     * Since OmniFaces 5.5.9 the event is always in the query string,
-     * so the body doesn't need to be read.
-     */
-    static boolean isUnloadRequest(HttpServletRequest request) {
-        return isPostRequest(request)
-                && Servlets.toParameterMap(Objects.requireNonNullElse(request.getQueryString(), ""))
-                        .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
-    }
-
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {
         String savedFormData = null;
         if (isSecurityManagerTypeOf(getSecurityManager(), DefaultSecurityManager.class)) {
@@ -678,6 +667,17 @@ public class FormResubmitSupport {
         }
 
         return originMatchesRequest(request, request.getHeader(ORIGIN));
+    }
+
+    /**
+     * OmniFaces sends unload request when a user navigates away from a page with {@code @ViewScoped} beans.
+     * Since OmniFaces 5.5.9, the event always sends the query string,
+     * so the body doesn't need to be read.
+     */
+    static boolean isUnloadRequest(HttpServletRequest request) {
+        return isPostRequest(request)
+                && Servlets.toParameterMap(Objects.requireNonNullElse(request.getQueryString(), ""))
+                .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
     }
 
     static boolean originMatchesRequest(HttpServletRequest request, String originHeader) {
