@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.omnifaces.util.Faces;
 
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_DISABLE_SECURE_SESSION_COOKIE_PARAM;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -103,7 +104,7 @@ class EnvironmentLoaderListenerTest {
     @Test
     void urlSessionTrackingCanBeEnabledWithUnmodifiableEffectiveModes() {
         lenient().when(context.getInitParameter(SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM)).thenReturn("false");
-        lenient().when(context.getInitParameter("org.apache.shiro.ee.enable-url-session-tracking")).thenReturn("true");
+        lenient().when(context.getInitParameter(SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM)).thenReturn("true");
         when(context.getEffectiveSessionTrackingModes()).thenReturn(Collections.unmodifiableSet(
                 Set.of(SessionTrackingMode.COOKIE)));
         faces.when(Faces::hasContext).thenReturn(false);
