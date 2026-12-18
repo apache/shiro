@@ -95,25 +95,14 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     };
 
     /**
-     * Default <a href="https://openjdk.org/jeps/290">JEP-290</a> filter pattern applied to the
-     * {@link #getSerializer() serializer}'s {@code ObjectInputStream} when deserializing the RememberMe cookie
-     * payload, an untrusted, client-supplied value (see {@link #getRememberedPrincipals(SubjectContext)}).
+     * Default <a href="https://openjdk.org/jeps/290">JEP-290</a> filter pattern for deserializing the RememberMe
+     * cookie, which is untrusted client input (see {@link #getRememberedPrincipals(SubjectContext)}).
      * <p/>
-     * This default is deliberately a <em>resource-limit-only</em> filter: it bounds the object graph depth,
-     * array size, back-reference count, and total stream size that {@code readObject()} will process, but it
-     * does not restrict <em>which</em> classes may be deserialized. It is intended as defense-in-depth against
-     * oversized or deeply nested (denial-of-service shaped) payloads reaching this deserialization sink. It is
-     * <em>not</em> protection against remote-code-execution gadget chains: typical serialization gadget chains
-     * (for example the Apache Commons Collections family) are shallow and small, so they stay well within these
-     * limits and are <em>not</em> rejected by them. Stopping such chains requires a class-based allow-list,
-     * which cannot be a safe default here because principal types are entirely application-defined (custom
-     * {@code Serializable} principal classes are common) and a default allow-list would break existing
-     * deployments. Applications that need that stronger, class-based defense can opt in by setting
-     * {@link #setAllowedPrincipalClasses(String)} to their application principal classes. Shiro will then
-     * build a filter that combines these resource limits with the classes it writes itself, JDK serialization
-     * plumbing and common principal value types, and rejects all other classes. Without that property nothing
-     * changes. The depth limit is set generously (well above the depth of realistic principal object graphs)
-     * so that well-formed principal data is not rejected.
+     * It limits graph depth, array size, reference count and stream size, which guards against oversized or
+     * deeply nested payloads. It does not restrict classes, so it does not stop gadget chains, which are small
+     * enough to pass these limits. Principal types are defined by the application, so a class allow-list cannot
+     * be the default without breaking existing deployments. {@link #setAllowedPrincipalClasses(String)} opts in to
+     * one. The depth limit is well above that of realistic principal graphs.
      *
      * @since 3.0.1
      */
@@ -167,11 +156,9 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      * Default constructor that initializes a {@link DefaultSerializer} as the {@link #getSerializer() serializer} and
      * an {@link AesCipherService} as the {@link #getCipherService() cipherService}.
      * <p/>
-     * As defense-in-depth against the {@link #getRememberedPrincipals(SubjectContext)} deserialization path
-     * operating on untrusted, client-supplied input, the default serializer is also pre-configured with a
-     * <a href="https://openjdk.org/jeps/290">JEP-290</a> {@link ObjectInputFilter} that enforces the resource
-     * limits described above. Setting {@link #setAllowedPrincipalClasses(String)} to a non-empty value also
-     * enables a class allow-list on it.
+     * The default serializer also gets a <a href="https://openjdk.org/jeps/290">JEP-290</a>
+     * {@link ObjectInputFilter} that limits payload size and depth, because the cookie it reads is untrusted.
+     * {@link #setAllowedPrincipalClasses(String)} adds a class allow-list to it.
      */
     public AbstractRememberMeManager() {
         setCipherKey(((AesCipherService) cipherService).generateNewKey().getEncoded());
@@ -193,19 +180,13 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      * Returns the {@code Serializer} used to serialize and deserialize {@link PrincipalCollection} instances for
      * persistent remember me storage.
      * <p/>
-     * Unless overridden by the {@link #setSerializer} method, the default instance is a
-     * {@link org.apache.shiro.lang.io.DefaultSerializer} pre-configured with a
-     * <a href="https://openjdk.org/jeps/290">JEP-290</a> {@link ObjectInputFilter} that enforces the resource
-     * limits described at {@link #DEFAULT_OBJECT_INPUT_FILTER_PATTERN}. By default it does not restrict classes.
-     * Setting {@link #setAllowedPrincipalClasses(String)} to a non-empty value switches the default filter to a
-     * class allow-list of the types Shiro serializes, JDK serialization plumbing and common principal value types,
-     * plus the configured application classes, while keeping the resource limits.
+     * Unless overridden by the {@link #setSerializer} method, the default instance is a {@link DefaultSerializer}
+     * with a <a href="https://openjdk.org/jeps/290">JEP-290</a> {@link ObjectInputFilter} that limits payload size
+     * and depth but does not restrict classes. {@link #setAllowedPrincipalClasses(String)} adds a class allow-list.
      * <p/>
-     * Setting a filter directly through {@link Serializer#setObjectInputFilter(ObjectInputFilter)} replaces the
-     * default filter; the replacement then needs to keep the resource limits and the classes Shiro itself
-     * serializes. Once the default filter has been replaced this way (including with {@code null}),
-     * {@link #setAllowedPrincipalClasses(String)} does not override it. A {@link Serializer} supplied with
-     * {@link #setSerializer(Serializer)} is used as configured.
+     * A filter set through {@link Serializer#setObjectInputFilter(ObjectInputFilter)}, even {@code null}, replaces
+     * the default one, and {@link #setAllowedPrincipalClasses(String)} leaves it alone. It should keep the resource
+     * limits and allow the classes Shiro serializes.
      *
      * @return the {@code Serializer} used to serialize and deserialize {@link PrincipalCollection} instances for
      * persistent remember me storage.
@@ -228,11 +209,8 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     }
 
     /**
-     * Returns the application principal classes configured to enable the class allow-list on the default RememberMe
-     * deserialization filter, or {@code null} if not set.
-     * <p/>
-     * The value reflects the last configured property, but it may not be in effect if an application replaced
-     * the default filter; see {@link #setAllowedPrincipalClasses(String)}.
+     * Returns the application principal classes for the class allow-list, or {@code null} if not set.
+     * See {@link #setAllowedPrincipalClasses(String)}.
      *
      * @return comma-separated fully-qualified class names, or {@code null} if not set
      * @since 3.1.0
@@ -242,31 +220,22 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     }
 
     /**
-     * Enables the class allow-list on the default RememberMe deserialization filter and adds the given application
-     * principal classes to it.
+     * Enables a class allow-list on the default RememberMe deserialization filter and adds the given application
+     * classes to it.
      * <p/>
-     * When this property is {@code null} or empty (or contains no class names), the default filter stays
-     * resource-limit-only, exactly as it is without this property. When it is non-empty, the default filter allows
-     * the classes Shiro itself serializes, JDK serialization plumbing, common principal value types and the
-     * comma-separated fully-qualified class names given here, keeps the resource limits and rejects all other
-     * classes. If a principal, or any other class in the serialized graph (including serializable superclasses and
-     * referenced objects), is an application class, list its fully-qualified name here, for example:
+     * The allow-list already has the classes Shiro serializes, common JDK value types and JDK serialization
+     * internals. Every other class is rejected, so list each application class in the serialized principals,
+     * including serializable superclasses and referenced objects. For example
      * <pre>
      * securityManager.rememberMeManager.allowedPrincipalClasses = com.example.MyPrincipal
      * </pre>
-     * Entries are trimmed and empty entries are ignored. Arrays are matched by their element type, so list the
-     * element type when an application class uses an array field (for example {@code byte} for a {@code byte[]}).
+     * Arrays are matched by their element type. Primitive arrays need no entry. The resource limits still apply.
      * <p/>
-     * This property rebuilds the filter that this manager installed on its default
-     * {@link org.apache.shiro.lang.io.DefaultSerializer}. If that filter has been replaced directly through
-     * {@link Serializer#setObjectInputFilter(ObjectInputFilter)} (including with {@code null}), the replacement
-     * is left alone and this property does not override it; {@link #getAllowedPrincipalClasses()} still returns
-     * the configured value. Changing the active serializer via {@link #setSerializer(Serializer)} does not
-     * affect this: the default serializer's filter is kept up to date for when it is used again. This is a
-     * startup-time configuration property.
+     * This only changes the filter Shiro installed on its default serializer. A filter set through
+     * {@link Serializer#setObjectInputFilter(ObjectInputFilter)} is left alone. Set this at startup.
      *
-     * @param allowedPrincipalClasses comma-separated fully-qualified class names, or {@code null}/empty to keep the
-     *                                resource-limit-only default
+     * @param allowedPrincipalClasses comma-separated fully-qualified class names, or {@code null} or empty for no
+     *                                class allow-list
      * @since 3.1.0
      */
     public void setAllowedPrincipalClasses(String allowedPrincipalClasses) {
@@ -756,11 +725,10 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     }
 
     /**
-     * Wraps the default filter to log what was rejected, which helps applications configure
-     * {@link #setAllowedPrincipalClasses(String)}.
+     * Logs what the default filter rejects, to help configure {@link #setAllowedPrincipalClasses(String)}.
      * <p/>
-     * Only this manager creates instances, so {@link #setAllowedPrincipalClasses(String)} uses this type to tell
-     * its own filter apart from one an application installed. Keep it private.
+     * {@link #setAllowedPrincipalClasses(String)} uses this type to recognize the filter Shiro installed, so keep
+     * it private.
      */
     private static final class RejectionLoggingObjectInputFilter implements ObjectInputFilter {
 
