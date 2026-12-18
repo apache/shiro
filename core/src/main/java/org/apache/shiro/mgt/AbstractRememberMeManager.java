@@ -199,7 +199,8 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      * Sets the {@code Serializer} used to serialize and deserialize {@link PrincipalCollection} instances for
      * persistent remember me storage.
      * <p/>
-     * Unless overridden by this method, the default instance is a {@link DefaultSerializer}.
+     * Unless overridden by this method, the default instance is a {@link DefaultSerializer}. A serializer set here
+     * gets no deserialization filter from Shiro. Give it one with {@link #createObjectInputFilter(String)}.
      *
      * @param serializer the {@code Serializer} used to serialize and deserialize {@link PrincipalCollection} instances
      *                   for persistent remember me storage.
@@ -241,7 +242,7 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     public void setAllowedPrincipalClasses(String allowedPrincipalClasses) {
         this.allowedPrincipalClasses = allowedPrincipalClasses;
         if (defaultSerializer.getObjectInputFilter() instanceof RejectionLoggingObjectInputFilter) {
-            defaultSerializer.setObjectInputFilter(createDefaultObjectInputFilter());
+            defaultSerializer.setObjectInputFilter(createObjectInputFilter(allowedPrincipalClasses));
         }
     }
 
@@ -678,7 +679,23 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
         forgetIdentity(subject);
     }
 
-    private ObjectInputFilter createDefaultObjectInputFilter() {
+    /**
+     * Creates the RememberMe deserialization filter that Shiro installs on its default serializer, with the
+     * resource limits, a class allow-list for the given application classes, and rejection logging. Use it to
+     * protect a custom serializer, for example
+     * <pre>
+     * DefaultSerializer&lt;RememberedIdentity&gt; serializer = new DefaultSerializer&lt;&gt;();
+     * serializer.setObjectInputFilter(AbstractRememberMeManager.createObjectInputFilter("com.example.MyPrincipal"));
+     * rememberMeManager.setSerializer(serializer);
+     * </pre>
+     * See {@link #setAllowedPrincipalClasses(String)} for which classes to list.
+     *
+     * @param allowedPrincipalClasses comma-separated fully-qualified class names, or {@code null} or empty for no
+     *                                class allow-list
+     * @return the RememberMe deserialization filter
+     * @since 3.1.0
+     */
+    public static ObjectInputFilter createObjectInputFilter(String allowedPrincipalClasses) {
         String[] applicationClasses = StringUtils.tokenizeToStringArray(allowedPrincipalClasses, ",");
         if (null == applicationClasses || 0 == applicationClasses.length) {
             return DEFAULT_OBJECT_INPUT_FILTER;
