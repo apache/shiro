@@ -110,6 +110,42 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
             "maxdepth=30;maxarray=100000;maxrefs=10000;maxbytes=10000000";
 
     /**
+     * Classes the class allow-list always permits. These are the classes Shiro serializes, common principal value
+     * types and JDK serialization internals.
+     */
+    private static final String BUILT_IN_ALLOWED_CLASSES = String.join(";",
+            "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity",
+            "org.apache.shiro.subject.ImmutablePrincipalCollection",
+            "org.apache.shiro.subject.SimplePrincipalCollection",
+            "java.lang.Boolean",
+            "java.lang.Byte",
+            "java.lang.Character",
+            "java.lang.Double",
+            "java.lang.Enum",
+            "java.lang.Float",
+            "java.lang.Integer",
+            "java.lang.Long",
+            "java.lang.Number",
+            "java.lang.Object",
+            "java.lang.Short",
+            "java.lang.String",
+            "java.time.Instant",
+            "java.time.Ser",
+            "java.util.CollSer",
+            "java.util.Collections$EmptyMap",
+            "java.util.Collections$SingletonMap",
+            "java.util.Collections$UnmodifiableCollection",
+            "java.util.Collections$UnmodifiableMap",
+            "java.util.Collections$UnmodifiableSet",
+            "java.util.HashMap",
+            "java.util.HashSet",
+            "java.util.ImmutableCollections$Set12",
+            "java.util.LinkedHashMap",
+            "java.util.LinkedHashSet",
+            "java.util.Map$Entry",
+            "java.util.UUID");
+
+    /**
      * Default {@link ObjectInputFilter} instance built from {@link #DEFAULT_OBJECT_INPUT_FILTER_PATTERN}.
      *
      * @since 3.0.1
@@ -700,45 +736,9 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
         if (null == applicationClasses || 0 == applicationClasses.length) {
             return DEFAULT_OBJECT_INPUT_FILTER;
         }
-        String allowedClassNames = String.join(";",
-                "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity",
-                "org.apache.shiro.subject.ImmutablePrincipalCollection",
-                "org.apache.shiro.subject.SimplePrincipalCollection",
-                "java.lang.Boolean",
-                "java.lang.Byte",
-                "java.lang.Character",
-                "java.lang.Double",
-                "java.lang.Enum",
-                "java.lang.Float",
-                "java.lang.Integer",
-                "java.lang.Long",
-                "java.lang.Number",
-                "java.lang.Object",
-                "java.lang.Short",
-                "java.lang.String",
-                "java.time.Instant",
-                "java.time.Ser",
-                "java.util.CollSer",
-                "java.util.Collections$EmptyMap",
-                "java.util.Collections$SingletonMap",
-                "java.util.Collections$UnmodifiableCollection",
-                "java.util.Collections$UnmodifiableMap",
-                "java.util.Collections$UnmodifiableSet",
-                "java.util.HashMap",
-                "java.util.HashSet",
-                "java.util.ImmutableCollections$Set12",
-                "java.util.LinkedHashMap",
-                "java.util.LinkedHashSet",
-                "java.util.Map$Entry",
-                "java.util.UUID");
-        StringBuilder pattern = new StringBuilder(DEFAULT_OBJECT_INPUT_FILTER_PATTERN)
-                .append(';')
-                .append(allowedClassNames);
-        for (String className : applicationClasses) {
-            pattern.append(';').append(className);
-        }
-        pattern.append(";!*");
-        return new RejectionLoggingObjectInputFilter(ObjectInputFilter.Config.createFilter(pattern.toString()));
+        String pattern = String.join(";", DEFAULT_OBJECT_INPUT_FILTER_PATTERN, BUILT_IN_ALLOWED_CLASSES,
+                String.join(";", applicationClasses), "!*");
+        return new RejectionLoggingObjectInputFilter(ObjectInputFilter.Config.createFilter(pattern));
     }
 
     /**
