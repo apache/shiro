@@ -18,6 +18,9 @@
  */
 package org.apache.shiro.mgt;
 
+import org.apache.shiro.config.Ini;
+import org.apache.shiro.ini.IniSecurityManagerFactory;
+import org.apache.shiro.lang.io.DefaultSerializer;
 import org.apache.shiro.lang.io.Serializer;
 import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
@@ -27,16 +30,15 @@ import org.apache.shiro.subject.support.DefaultSubjectContext;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InvalidClassException;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,12 +46,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Test cases proving {@link AbstractRememberMeManager}'s RememberMe cookie deserialization path is
  * protected by a <a href="https://openjdk.org/jeps/290">JEP-290</a> {@link ObjectInputFilter} by default,
- * without breaking legitimate {@link PrincipalCollection} round-tripping.
+ * without breaking legitimate {@link PrincipalCollection} round-tripping, and that the class allow-list is
+ * enabled only when {@code allowedPrincipalClasses} is configured.
  */
+@SuppressWarnings({"checkstyle:MagicNumber", "checkstyle:ClassDataAbstractionCoupling"})
 class AbstractRememberMeManagerObjectInputFilterTest {
 
-    /** Deeper than the default filter's {@code maxdepth=30}, to trigger a resource-limit rejection. */
-    private static final int DEEP_CHAIN_LENGTH = 60;
+    private static final Serializer<Object> JDK_SERIALIZER = new DefaultSerializer<>();
+
+    /** Lists nested deeper than the default filter's {@code maxdepth=30}, to trigger a resource-limit rejection. */
+    private static final Object DEEP_CHAIN = Stream.iterate(new ArrayList<>(), inner -> new ArrayList<>(List.of(inner)))
+            .skip(60)
+            .findFirst()
+            .orElseThrow();
 
     @Test
     void testLegitimatePrincipalsRoundTripUnderDefaultFilter() {
@@ -61,6 +70,12 @@ class AbstractRememberMeManagerObjectInputFilterTest {
 
         assertThat(remembered).isNotNull();
         assertThat(remembered.getPrimaryPrincipal()).isEqualTo("joecool");
+    }
+
+    @Test
+    void testCustomPrincipalRoundTripsUnderDefaultFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        assertCustomPrincipalRoundTrips(rmm);
     }
 
     @Test
@@ -76,15 +91,7 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         // is what proves the filter itself fired.
         InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
 
-        List<Object> deepChain = new ArrayList<>();
-        List<Object> cursor = deepChain;
-        for (int i = 0; i < DEEP_CHAIN_LENGTH; i++) {
-            List<Object> next = new ArrayList<>();
-            cursor.add(next);
-            cursor = next;
-        }
-
-        byte[] serialized = plainJdkSerialize(deepChain);
+        byte[] serialized = JDK_SERIALIZER.serialize(DEEP_CHAIN);
         byte[] encrypted = rmm.encryptForTest(serialized);
         rmm.injectRawSerializedIdentity(encrypted);
 
@@ -93,6 +100,110 @@ class AbstractRememberMeManagerObjectInputFilterTest {
                 .hasCauseInstanceOf(InvalidClassException.class);
         // onRememberedPrincipalFailure must have run its "forget" cleanup path.
         assertThat(rmm.forgetCount).isEqualTo(1);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesEnablesAllowList() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        assertThat(rmm.getAllowedPrincipalClasses()).isEqualTo(CustomPrincipal.class.getName());
+        assertCustomPrincipalRoundTrips(rmm);
+
+        PrincipalCollection nested = ImmutablePrincipalCollection.ofSinglePrincipal(
+                new NestedCustomPrincipal(new CustomPrincipal("joecool")), "realm");
+        rmm.rememberIdentity(null, nested);
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+        assertThat(rmm.forgetCount).isEqualTo(1);
+
+        rmm.setAllowedPrincipalClasses(
+                NestedCustomPrincipal.class.getName() + ", " + CustomPrincipal.class.getName());
+        rmm.rememberIdentity(null, nested);
+        PrincipalCollection remembered = rmm.getRememberedPrincipals(new DefaultSubjectContext());
+        assertThat(remembered).isNotNull();
+        assertThat(remembered.getPrimaryPrincipal()).isInstanceOf(NestedCustomPrincipal.class);
+    }
+
+    @Test
+    void testClearingAllowedPrincipalClassesRestoresDefaultFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
+        rmm.setAllowedPrincipalClasses("");
+        assertCustomPrincipalRoundTrips(rmm);
+
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
+        rmm.setAllowedPrincipalClasses(null);
+        assertCustomPrincipalRoundTrips(rmm);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesDoesNotOverrideExplicitFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        ObjectInputFilter custom = customFilterAllowingStandardTypesOnly();
+        rmm.getSerializer().setObjectInputFilter(custom);
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        assertThat(rmm.getSerializer().getObjectInputFilter()).isSameAs(custom);
+        assertCustomPrincipalRejected(rmm);
+    }
+
+    @Test
+    void testExplicitFilterSetAfterAllowedPrincipalClassesIsKept() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        ObjectInputFilter custom = customFilterAllowingStandardTypesOnly();
+        rmm.getSerializer().setObjectInputFilter(custom);
+        assertThat(rmm.getSerializer().getObjectInputFilter()).isSameAs(custom);
+        assertCustomPrincipalRejected(rmm);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesDoesNotOverrideCreatedFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        ObjectInputFilter created = AbstractRememberMeManager.createObjectInputFilter(NotAllowlisted.class.getName());
+        rmm.getSerializer().setObjectInputFilter(created);
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        assertThat(rmm.getSerializer().getObjectInputFilter()).isSameAs(created);
+        assertCustomPrincipalRejected(rmm);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesDoesNotOverrideExplicitNullFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.getSerializer().setObjectInputFilter(null);
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        assertThat(rmm.getSerializer().getObjectInputFilter()).isNull();
+        assertCustomPrincipalRoundTrips(rmm);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesAppliesAfterRestoringDefaultSerializer() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        Serializer<AbstractRememberMeManager.RememberedIdentity> original = rmm.getSerializer();
+        rmm.setSerializer(new DefaultSerializer<>());
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
+        rmm.setSerializer(original);
+        assertCustomPrincipalRejected(rmm);
+    }
+
+    @Test
+    void testAllowedPrincipalClassesCanBeConfiguredInIni() {
+        String classes = CustomPrincipal.class.getName() + ", " + NestedCustomPrincipal.class.getName();
+        Ini ini = new Ini();
+        ini.setSectionProperty("main", "rememberMe", InMemoryRememberMeManager.class.getName());
+        ini.setSectionProperty("main", "securityManager", DefaultSecurityManager.class.getName());
+        ini.setSectionProperty("main", "securityManager.rememberMeManager", "$rememberMe");
+        ini.setSectionProperty("main", "securityManager.rememberMeManager.allowedPrincipalClasses", classes);
+        IniSecurityManagerFactory factory = new IniSecurityManagerFactory(ini);
+        try {
+            DefaultSecurityManager securityManager = (DefaultSecurityManager) factory.getInstance();
+            InMemoryRememberMeManager rememberMeManager =
+                    (InMemoryRememberMeManager) securityManager.getRememberMeManager();
+            assertThat(rememberMeManager.getAllowedPrincipalClasses()).isEqualTo(classes);
+            assertCustomPrincipalRoundTrips(rememberMeManager);
+        } finally {
+            factory.destroy();
+        }
     }
 
     @Test
@@ -115,7 +226,7 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         assertThat(remembered.getPrimaryPrincipal()).isEqualTo("joecool");
 
         // A disallowed class must now be rejected outright (not merely resource-limited).
-        byte[] disallowed = plainJdkSerialize(new NotAllowlisted());
+        byte[] disallowed = JDK_SERIALIZER.serialize(new NotAllowlisted());
         rmm.injectRawSerializedIdentity(rmm.encryptForTest(disallowed));
 
         assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
@@ -133,7 +244,7 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         rmm.setSerializer(new Serializer<>() {
             @Override
             public byte[] serialize(AbstractRememberMeManager.RememberedIdentity o) {
-                return plainJdkSerialize(o);
+                return JDK_SERIALIZER.serialize(o);
             }
 
             @Override
@@ -153,16 +264,93 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         assertThat(remembered.getPrimaryPrincipal()).isEqualTo("joecool");
     }
 
-    private static byte[] plainJdkSerialize(Object o) {
-        try {
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
-                oos.writeObject(o);
-            }
-            return baos.toByteArray();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+    @Test
+    void testCustomSerializerCanUseCreatedFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        DefaultSerializer<AbstractRememberMeManager.RememberedIdentity> serializer = new DefaultSerializer<>();
+        serializer.setObjectInputFilter(
+                AbstractRememberMeManager.createObjectInputFilter(CustomPrincipal.class.getName()));
+        rmm.setSerializer(serializer);
+        assertCustomPrincipalRoundTrips(rmm);
+
+        rmm.rememberIdentity(null, ImmutablePrincipalCollection.ofSinglePrincipal(new NotAllowlisted(), "realm"));
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+        assertThat(rmm.forgetCount).isEqualTo(1);
+    }
+
+    @Test
+    void testCreatedFilterKeepsResourceLimitsWithoutAllowList() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        DefaultSerializer<AbstractRememberMeManager.RememberedIdentity> serializer = new DefaultSerializer<>();
+        serializer.setObjectInputFilter(AbstractRememberMeManager.createObjectInputFilter(null));
+        rmm.setSerializer(serializer);
+        assertCustomPrincipalRoundTrips(rmm);
+
+        rmm.injectRawSerializedIdentity(rmm.encryptForTest(JDK_SERIALIZER.serialize(DEEP_CHAIN)));
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+    }
+
+    @Test
+    void testRejectionNamesArrayElementClass() {
+        assertThat(AbstractRememberMeManager.filteredClassName(CustomPrincipal[][].class))
+                .isEqualTo(CustomPrincipal.class.getName());
+        assertThat(AbstractRememberMeManager.filteredClassName(CustomPrincipal.class))
+                .isEqualTo(CustomPrincipal.class.getName());
+    }
+
+    @Test
+    void testListingArrayElementClassAllowsArray() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.setAllowedPrincipalClasses(ArrayCustomPrincipal.class.getName());
+        PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(
+                new ArrayCustomPrincipal(new CustomPrincipal("joecool")), "realm");
+        rmm.rememberIdentity(null, principals);
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+
+        rmm.setAllowedPrincipalClasses(ArrayCustomPrincipal.class.getName() + "," + CustomPrincipal.class.getName());
+        rmm.rememberIdentity(null, principals);
+        assertThat(rmm.getRememberedPrincipals(new DefaultSubjectContext()).getPrimaryPrincipal())
+                .isInstanceOf(ArrayCustomPrincipal.class);
+    }
+
+    private static ObjectInputFilter customFilterAllowingStandardTypesOnly() {
+        return ObjectInputFilter.Config.createFilter(
+                "org.apache.shiro.subject.ImmutablePrincipalCollection;"
+                        + "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity;"
+                        + "java.time.*;java.util.*;java.lang.*;!*");
+    }
+
+    private static void assertCustomPrincipalRoundTrips(InMemoryRememberMeManager rmm) {
+        PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(
+                new CustomPrincipal("joecool"), "realm");
+        rmm.rememberIdentity(null, principals);
+        PrincipalCollection remembered = rmm.getRememberedPrincipals(new DefaultSubjectContext());
+        assertThat(remembered).isNotNull();
+        assertThat(remembered.getPrimaryPrincipal()).isInstanceOf(CustomPrincipal.class);
+    }
+
+    private static void assertCustomPrincipalRejected(InMemoryRememberMeManager rmm) {
+        rmm.rememberIdentity(null,
+                ImmutablePrincipalCollection.ofSinglePrincipal(new CustomPrincipal("joecool"), "realm"));
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+        assertThat(rmm.forgetCount).isEqualTo(1);
+    }
+
+    public record CustomPrincipal(String value) implements Serializable {
+    }
+
+    public record NestedCustomPrincipal(CustomPrincipal principal) implements Serializable {
+    }
+
+    public record ArrayCustomPrincipal(CustomPrincipal... principals) implements Serializable {
     }
 
     public static class NotAllowlisted implements Serializable {
@@ -174,7 +362,7 @@ class AbstractRememberMeManagerObjectInputFilterTest {
      * Minimal in-memory RememberMeManager test double: stores the "persisted" (encrypted+serialized) bytes
      * in a field instead of a cookie, and tracks how many times identity was forgotten.
      */
-    private static final class InMemoryRememberMeManager extends AbstractRememberMeManager {
+    public static class InMemoryRememberMeManager extends AbstractRememberMeManager {
         private byte[] stored;
         private int forgetCount;
 
