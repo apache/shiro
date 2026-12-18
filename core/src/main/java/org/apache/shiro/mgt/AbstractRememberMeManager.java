@@ -738,7 +738,6 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
                 "java.lang.Short",
                 "java.lang.String",
                 "java.time.Instant",
-                // codespell:ignore-next-line Ser
                 "java.time.Ser",
                 "java.util.CollSer",
                 "java.util.Collections$EmptyMap",
