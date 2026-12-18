@@ -128,11 +128,11 @@ class AbstractRememberMeManagerObjectInputFilterTest {
     @Test
     void testClearingAllowedPrincipalClassesRestoresDefaultFilter() {
         InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
-        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
         rmm.setAllowedPrincipalClasses("");
         assertCustomPrincipalRoundTrips(rmm);
 
-        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
         rmm.setAllowedPrincipalClasses(null);
         assertCustomPrincipalRoundTrips(rmm);
     }
@@ -181,9 +181,9 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
         Serializer<AbstractRememberMeManager.RememberedIdentity> original = rmm.getSerializer();
         rmm.setSerializer(new DefaultSerializer<>());
-        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        rmm.setAllowedPrincipalClasses(NotAllowlisted.class.getName());
         rmm.setSerializer(original);
-        assertCustomPrincipalRoundTrips(rmm);
+        assertCustomPrincipalRejected(rmm);
     }
 
     @Test
