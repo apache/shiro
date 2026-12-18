@@ -278,7 +278,7 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     public void setAllowedPrincipalClasses(String allowedPrincipalClasses) {
         this.allowedPrincipalClasses = allowedPrincipalClasses;
         if (defaultSerializer.getObjectInputFilter() instanceof RejectionLoggingObjectInputFilter) {
-            defaultSerializer.setObjectInputFilter(createObjectInputFilter(allowedPrincipalClasses));
+            defaultSerializer.setObjectInputFilter(buildObjectInputFilter(allowedPrincipalClasses));
         }
     }
 
@@ -732,6 +732,11 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      * @since 3.1.0
      */
     public static ObjectInputFilter createObjectInputFilter(String allowedPrincipalClasses) {
+        // a different type than the filter Shiro installs, so setAllowedPrincipalClasses leaves it alone
+        return buildObjectInputFilter(allowedPrincipalClasses)::checkInput;
+    }
+
+    private static ObjectInputFilter buildObjectInputFilter(String allowedPrincipalClasses) {
         String[] applicationClasses = StringUtils.tokenizeToStringArray(allowedPrincipalClasses, ",");
         if (null == applicationClasses || 0 == applicationClasses.length) {
             return DEFAULT_OBJECT_INPUT_FILTER;

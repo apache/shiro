@@ -158,6 +158,16 @@ class AbstractRememberMeManagerObjectInputFilterTest {
     }
 
     @Test
+    void testAllowedPrincipalClassesDoesNotOverrideCreatedFilter() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        ObjectInputFilter created = AbstractRememberMeManager.createObjectInputFilter(NotAllowlisted.class.getName());
+        rmm.getSerializer().setObjectInputFilter(created);
+        rmm.setAllowedPrincipalClasses(CustomPrincipal.class.getName());
+        assertThat(rmm.getSerializer().getObjectInputFilter()).isSameAs(created);
+        assertCustomPrincipalRejected(rmm);
+    }
+
+    @Test
     void testAllowedPrincipalClassesDoesNotOverrideExplicitNullFilter() {
         InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
         rmm.getSerializer().setObjectInputFilter(null);
