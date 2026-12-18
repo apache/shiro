@@ -149,12 +149,6 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     private String allowedPrincipalClasses;
 
     /**
-     * The filter currently installed on {@link #defaultSerializer} by this manager; used to detect whether an
-     * application replaced it.
-     */
-    private ObjectInputFilter defaultObjectInputFilter = DEFAULT_OBJECT_INPUT_FILTER;
-
-    /**
      * Cipher to use for encrypting/decrypting serialized byte arrays for added security
      */
     private CipherService cipherService = new AesCipherService();
@@ -181,7 +175,7 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      */
     public AbstractRememberMeManager() {
         setCipherKey(((AesCipherService) cipherService).generateNewKey().getEncoded());
-        defaultSerializer.setObjectInputFilter(defaultObjectInputFilter);
+        defaultSerializer.setObjectInputFilter(DEFAULT_OBJECT_INPUT_FILTER);
     }
 
     /**
@@ -277,9 +271,8 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
      */
     public void setAllowedPrincipalClasses(String allowedPrincipalClasses) {
         this.allowedPrincipalClasses = allowedPrincipalClasses;
-        if (defaultSerializer.getObjectInputFilter() == defaultObjectInputFilter) {
-            defaultObjectInputFilter = createDefaultObjectInputFilter();
-            defaultSerializer.setObjectInputFilter(defaultObjectInputFilter);
+        if (defaultSerializer.getObjectInputFilter() instanceof RejectionLoggingObjectInputFilter) {
+            defaultSerializer.setObjectInputFilter(createDefaultObjectInputFilter());
         }
     }
 
@@ -765,6 +758,9 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     /**
      * Wraps the default filter to log what was rejected, which helps applications configure
      * {@link #setAllowedPrincipalClasses(String)}.
+     * <p/>
+     * Only this manager creates instances, so {@link #setAllowedPrincipalClasses(String)} uses this type to tell
+     * its own filter apart from one an application installed. Keep it private.
      */
     private static final class RejectionLoggingObjectInputFilter implements ObjectInputFilter {
 
