@@ -284,6 +284,31 @@ class AbstractRememberMeManagerObjectInputFilterTest {
                 .hasCauseInstanceOf(InvalidClassException.class);
     }
 
+    @Test
+    void testRejectionNamesArrayElementClass() {
+        assertThat(AbstractRememberMeManager.filteredClassName(CustomPrincipal[][].class))
+                .isEqualTo(CustomPrincipal.class.getName());
+        assertThat(AbstractRememberMeManager.filteredClassName(CustomPrincipal.class))
+                .isEqualTo(CustomPrincipal.class.getName());
+    }
+
+    @Test
+    void testListingArrayElementClassAllowsArray() {
+        InMemoryRememberMeManager rmm = new InMemoryRememberMeManager();
+        rmm.setAllowedPrincipalClasses(ArrayCustomPrincipal.class.getName());
+        PrincipalCollection principals = ImmutablePrincipalCollection.ofSinglePrincipal(
+                new ArrayCustomPrincipal(new CustomPrincipal("joecool")), "realm");
+        rmm.rememberIdentity(null, principals);
+        assertThatThrownBy(() -> rmm.getRememberedPrincipals(new DefaultSubjectContext()))
+                .isInstanceOf(RuntimeException.class)
+                .hasCauseInstanceOf(InvalidClassException.class);
+
+        rmm.setAllowedPrincipalClasses(ArrayCustomPrincipal.class.getName() + "," + CustomPrincipal.class.getName());
+        rmm.rememberIdentity(null, principals);
+        assertThat(rmm.getRememberedPrincipals(new DefaultSubjectContext()).getPrimaryPrincipal())
+                .isInstanceOf(ArrayCustomPrincipal.class);
+    }
+
     private static ObjectInputFilter customFilterAllowingStandardTypesOnly() {
         return ObjectInputFilter.Config.createFilter(
                 "org.apache.shiro.subject.ImmutablePrincipalCollection;"
@@ -309,28 +334,13 @@ class AbstractRememberMeManagerObjectInputFilterTest {
         assertThat(rmm.forgetCount).isEqualTo(1);
     }
 
-    public static class CustomPrincipal implements Serializable {
-
-        @Serial
-        private static final long serialVersionUID = 1L;
-
-        private final String value;
-
-        CustomPrincipal(String value) {
-            this.value = value;
-        }
+    public record CustomPrincipal(String value) implements Serializable {
     }
 
-    public static class NestedCustomPrincipal implements Serializable {
+    public record NestedCustomPrincipal(CustomPrincipal principal) implements Serializable {
+    }
 
-        @Serial
-        private static final long serialVersionUID = 1L;
-
-        private final CustomPrincipal principal;
-
-        NestedCustomPrincipal(CustomPrincipal principal) {
-            this.principal = principal;
-        }
+    public record ArrayCustomPrincipal(CustomPrincipal... principals) implements Serializable {
     }
 
     public static class NotAllowlisted implements Serializable {

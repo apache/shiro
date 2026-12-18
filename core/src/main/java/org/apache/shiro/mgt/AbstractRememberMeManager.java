@@ -742,19 +742,24 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
     }
 
     /**
+     * Returns the class name a filter pattern must list to allow the given class. Patterns match arrays by their
+     * element type, so {@code com.example.Role[]} needs {@code com.example.Role}.
+     */
+    static String filteredClassName(Class<?> serialClass) {
+        Class<?> elementClass = serialClass;
+        while (elementClass.isArray()) {
+            elementClass = elementClass.getComponentType();
+        }
+        return elementClass.getName();
+    }
+
+    /**
      * Logs what the default filter rejects, to help configure {@link #setAllowedPrincipalClasses(String)}.
      * <p/>
      * {@link #setAllowedPrincipalClasses(String)} uses this type to recognize the filter Shiro installed, so keep
      * it private.
      */
-    private static final class RejectionLoggingObjectInputFilter implements ObjectInputFilter {
-
-        private final ObjectInputFilter delegate;
-
-        private RejectionLoggingObjectInputFilter(ObjectInputFilter delegate) {
-            this.delegate = delegate;
-        }
-
+    private record RejectionLoggingObjectInputFilter(ObjectInputFilter delegate) implements ObjectInputFilter {
         @Override
         public ObjectInputFilter.Status checkInput(ObjectInputFilter.FilterInfo filterInfo) {
             ObjectInputFilter.Status status = delegate.checkInput(filterInfo);
@@ -764,13 +769,13 @@ public abstract class AbstractRememberMeManager implements RememberMeManager {
             return status;
         }
 
-        private void logRejection(ObjectInputFilter.FilterInfo filterInfo) {
+        private static void logRejection(ObjectInputFilter.FilterInfo filterInfo) {
             Class<?> serialClass = filterInfo.serialClass();
             LOGGER.warn("RememberMe cookie deserialization rejected {}. If this is an application principal type, "
                             + "add it to the 'allowedPrincipalClasses' property of the RememberMeManager; otherwise "
                             + "the payload may exceed the configured resource limits "
                             + "(array length {}, depth {}, references {}, stream bytes {}).",
-                    null == serialClass ? "the payload" : "class '" + serialClass.getName() + "'",
+                    null == serialClass ? "the payload" : "class '" + filteredClassName(serialClass) + "'",
                     filterInfo.arrayLength(), filterInfo.depth(), filterInfo.references(), filterInfo.streamBytes());
         }
     }
