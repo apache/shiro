@@ -30,16 +30,7 @@ import org.aspectj.lang.annotation.Pointcut;
 public class ShiroAnnotationAuthorizingAspect {
 
     private static final String pointCutExpression =
-            "execution(@org.apache.shiro.authz.annotation.RequiresAuthentication * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresAuthentication *).*(..)) || " +
-                    "execution(@org.apache.shiro.authz.annotation.RequiresGuest * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresGuest *).*(..)) || " +
-                    "execution(@org.apache.shiro.authz.annotation.RequiresPermissions * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresPermissions *).*(..)) || " +
-                    "execution(@org.apache.shiro.authz.annotation.RequiresRoles * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresRoles *).*(..)) || " +
-                    "execution(@org.apache.shiro.authz.annotation.RequiresUser * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresUser *).*(..))";
+            "execution(@* * *(..)) || execution(* (@* *).*(..))";
 
     @Pointcut(pointCutExpression)
     public void anyShiroAnnotatedMethod() {

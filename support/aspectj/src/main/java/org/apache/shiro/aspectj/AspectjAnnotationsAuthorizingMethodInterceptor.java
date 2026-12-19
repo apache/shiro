@@ -20,6 +20,7 @@ package org.apache.shiro.aspectj;
 
 import org.apache.shiro.aop.MethodInvocation;
 import org.apache.shiro.authz.aop.AnnotationsAuthorizingMethodInterceptor;
+import org.apache.shiro.authz.aop.AuthorizationAnnotations;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
@@ -39,6 +40,14 @@ public class AspectjAnnotationsAuthorizingMethodInterceptor extends AnnotationsA
      * This class's private log instance.
      */
     private static final Logger LOGGER = LoggerFactory.getLogger(AspectjAnnotationsAuthorizingMethodInterceptor.class);
+
+    /**
+     * Constructs an AspectJ method interceptor supporting all registered authorization annotations,
+     * including JSR-250 annotations when {@code jakarta.annotation} is on the classpath.
+     */
+    public AspectjAnnotationsAuthorizingMethodInterceptor() {
+        super(null, AuthorizationAnnotations.allTypes());
+    }
 
     /**
      * Performs the method interception of the before advice at the specified joint point.
