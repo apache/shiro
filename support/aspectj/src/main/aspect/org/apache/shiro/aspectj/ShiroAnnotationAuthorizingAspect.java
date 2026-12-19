@@ -30,7 +30,22 @@ import org.aspectj.lang.annotation.Pointcut;
 public class ShiroAnnotationAuthorizingAspect {
 
     private static final String pointCutExpression =
-            "execution(@* * *(..)) || execution(* (@* *).*(..))";
+            "execution(@org.apache.shiro.authz.annotation.RequiresAuthentication * *(..)) || " +
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresAuthentication *).*(..)) || " +
+                    "execution(@org.apache.shiro.authz.annotation.RequiresGuest * *(..)) || " +
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresGuest *).*(..)) || " +
+                    "execution(@org.apache.shiro.authz.annotation.RequiresPermissions * *(..)) || " +
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresPermissions *).*(..)) || " +
+                    "execution(@org.apache.shiro.authz.annotation.RequiresRoles * *(..)) || " +
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresRoles *).*(..)) || " +
+                    "execution(@org.apache.shiro.authz.annotation.RequiresUser * *(..)) || " +
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresUser *).*(..)) || " +
+                    "execution(@jakarta.annotation.security.RolesAllowed * *(..)) || " +
+                    "execution(* (@jakarta.annotation.security.RolesAllowed *).*(..)) || " +
+                    "execution(@jakarta.annotation.security.PermitAll * *(..)) || " +
+                    "execution(* (@jakarta.annotation.security.PermitAll *).*(..)) || " +
+                    "execution(@jakarta.annotation.security.DenyAll * *(..)) || " +
+                    "execution(* (@jakarta.annotation.security.DenyAll *).*(..))";
 
     @Pointcut(pointCutExpression)
     public void anyShiroAnnotatedMethod() {

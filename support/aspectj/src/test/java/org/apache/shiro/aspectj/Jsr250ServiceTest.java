@@ -18,16 +18,13 @@
  */
 package org.apache.shiro.aspectj;
 
-import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.UnauthenticatedException;
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.env.BasicIniEnvironment;
+import org.apache.shiro.mgt.SecurityManager;
 import org.apache.shiro.subject.Subject;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -38,99 +35,65 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOf
  */
 class Jsr250ServiceTest {
 
+    private static SecurityManager securityManager;
     private static Jsr250DummyService service;
     private static Jsr250DummyService.ClassRestrictedJsr250Service classRestrictedService;
 
-    private Subject subject;
-
     @BeforeAll
     static void setUpClass() {
-        var basicIniEnvironment = new BasicIniEnvironment("classpath:shiroDummyServiceTest.ini");
-        SecurityUtils.setSecurityManager(basicIniEnvironment.getSecurityManager());
+        securityManager = new BasicIniEnvironment("classpath:shiroDummyServiceTest.ini").getSecurityManager();
         service = new Jsr250DummyService();
         classRestrictedService = new Jsr250DummyService.ClassRestrictedJsr250Service();
     }
 
-    @AfterAll
-    static void tearDownClass() {
-        SecurityUtils.setSecurityManager(null);
+    private Runnable asAnonymous(Runnable action) {
+        return new Subject.Builder(securityManager).buildSubject().associateWith(action);
     }
 
-    @BeforeEach
-    void setUp() {
-        subject = SecurityUtils.getSubject();
-    }
-
-    @AfterEach
-    void tearDown() {
-        subject.logout();
-    }
-
-    private void loginAsUser() {
-        subject.login(new UsernamePasswordToken("joe", "bob"));
-    }
-
-    private void loginAsAdmin() {
-        subject.login(new UsernamePasswordToken("root", "secret"));
+    private Runnable asUser(String username, String password, Runnable action) {
+        Subject subject = new Subject.Builder(securityManager).buildSubject();
+        subject.login(new UsernamePasswordToken(username, password));
+        return subject.associateWith(action);
     }
 
     @Test
-    void rolesAllowedAdminRejectsAnonymous() {
-        assertThatExceptionOfType(UnauthenticatedException.class).isThrownBy(() -> service.adminOnly());
-    }
+    void rolesAllowedEnforcesRoles() {
+        assertThatExceptionOfType(UnauthenticatedException.class)
+                .isThrownBy(() -> asAnonymous(() -> service.adminOnly()).run());
+        assertThatExceptionOfType(UnauthorizedException.class)
+                .isThrownBy(() -> asUser("joe", "bob", () -> service.adminOnly()).run());
+        assertThatNoException()
+                .isThrownBy(() -> asUser("root", "secret", () -> service.adminOnly()).run());
 
-    @Test
-    void rolesAllowedAdminRejectsUser() {
-        loginAsUser();
-        assertThatExceptionOfType(UnauthorizedException.class).isThrownBy(() -> service.adminOnly());
-    }
-
-    @Test
-    void rolesAllowedAdminAllowsAdmin() {
-        loginAsAdmin();
-        assertThatNoException().isThrownBy(() -> service.adminOnly());
-    }
-
-    @Test
-    void rolesAllowedMultipleRejectsAnonymous() {
-        assertThatExceptionOfType(UnauthenticatedException.class).isThrownBy(() -> service.adminOrUser());
-    }
-
-    @Test
-    void rolesAllowedMultipleAllowsUserAndAdmin() {
-        loginAsUser();
-        assertThatNoException().isThrownBy(() -> service.adminOrUser());
-        subject.logout();
-
-        loginAsAdmin();
-        assertThatNoException().isThrownBy(() -> service.adminOrUser());
+        assertThatExceptionOfType(UnauthenticatedException.class)
+                .isThrownBy(() -> asAnonymous(() -> service.adminOrUser()).run());
+        assertThatNoException()
+                .isThrownBy(() -> asUser("joe", "bob", () -> service.adminOrUser()).run());
+        assertThatNoException()
+                .isThrownBy(() -> asUser("root", "secret", () -> service.adminOrUser()).run());
     }
 
     @Test
     void permitAllAllowsAnonymousAndAuthenticated() {
-        assertThatNoException().isThrownBy(() -> service.permitAll());
-
-        loginAsUser();
-        assertThatNoException().isThrownBy(() -> service.permitAll());
+        assertThatNoException().isThrownBy(() -> asAnonymous(() -> service.permitAll()).run());
+        assertThatNoException().isThrownBy(() -> asUser("joe", "bob", () -> service.permitAll()).run());
     }
 
     @Test
     void denyAllRejectsAnonymousAndAdmin() {
-        assertThatExceptionOfType(UnauthenticatedException.class).isThrownBy(() -> service.denyAll());
-
-        loginAsAdmin();
-        assertThatExceptionOfType(UnauthenticatedException.class).isThrownBy(() -> service.denyAll());
+        assertThatExceptionOfType(UnauthenticatedException.class)
+                .isThrownBy(() -> asAnonymous(() -> service.denyAll()).run());
+        assertThatExceptionOfType(UnauthenticatedException.class)
+                .isThrownBy(() -> asUser("root", "secret", () -> service.denyAll()).run());
     }
 
     @Test
     void classLevelRolesAllowedEnforced() {
-        assertThatExceptionOfType(UnauthenticatedException.class).isThrownBy(() -> classRestrictedService.invoke());
-
-        loginAsUser();
-        assertThatExceptionOfType(UnauthorizedException.class).isThrownBy(() -> classRestrictedService.invoke());
-        subject.logout();
-
-        loginAsAdmin();
-        assertThatNoException().isThrownBy(() -> classRestrictedService.invoke());
+        assertThatExceptionOfType(UnauthenticatedException.class)
+                .isThrownBy(() -> asAnonymous(() -> classRestrictedService.invoke()).run());
+        assertThatExceptionOfType(UnauthorizedException.class)
+                .isThrownBy(() -> asUser("joe", "bob", () -> classRestrictedService.invoke()).run());
+        assertThatNoException()
+                .isThrownBy(() -> asUser("root", "secret", () -> classRestrictedService.invoke()).run());
     }
 }
