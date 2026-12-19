@@ -39,13 +39,7 @@ public class ShiroAnnotationAuthorizingAspect {
                     "execution(@org.apache.shiro.authz.annotation.RequiresRoles * *(..)) || " +
                     "execution(* (@org.apache.shiro.authz.annotation.RequiresRoles *).*(..)) || " +
                     "execution(@org.apache.shiro.authz.annotation.RequiresUser * *(..)) || " +
-                    "execution(* (@org.apache.shiro.authz.annotation.RequiresUser *).*(..)) || " +
-                    "execution(@jakarta.annotation.security.RolesAllowed * *(..)) || " +
-                    "execution(* (@jakarta.annotation.security.RolesAllowed *).*(..)) || " +
-                    "execution(@jakarta.annotation.security.PermitAll * *(..)) || " +
-                    "execution(* (@jakarta.annotation.security.PermitAll *).*(..)) || " +
-                    "execution(@jakarta.annotation.security.DenyAll * *(..)) || " +
-                    "execution(* (@jakarta.annotation.security.DenyAll *).*(..))";
+                    "execution(* (@org.apache.shiro.authz.annotation.RequiresUser *).*(..))";
 
     @Pointcut(pointCutExpression)
     public void anyShiroAnnotatedMethod() {
