@@ -46,7 +46,6 @@ public class AspectjAnnotationsAuthorizingMethodInterceptor extends AnnotationsA
      * Constructs an AspectJ method interceptor for the default Shiro authorization annotations.
      */
     public AspectjAnnotationsAuthorizingMethodInterceptor() {
-        super();
     }
 
     AspectjAnnotationsAuthorizingMethodInterceptor(Collection<Class<? extends Annotation>> annotationTypes) {

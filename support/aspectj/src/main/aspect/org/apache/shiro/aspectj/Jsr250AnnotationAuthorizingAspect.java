@@ -54,14 +54,10 @@ public class Jsr250AnnotationAuthorizingAspect {
                     List.of(RolesAllowed.class, PermitAll.class, DenyAll.class));
 
     @Pointcut(POINTCUT_EXPRESSION)
-    public void anyJsr250AnnotatedMethod() {
+    void anyJsr250AnnotatedMethod() {
     }
 
-    @Pointcut(POINTCUT_EXPRESSION)
-    void anyJsr250AnnotatedMethodCall(JoinPoint thisJoinPoint) {
-    }
-
-    @Before("anyJsr250AnnotatedMethodCall(thisJoinPoint)")
+    @Before("anyJsr250AnnotatedMethod()")
     public void executeAnnotatedMethod(JoinPoint thisJoinPoint) throws Throwable {
         interceptor.performBeforeInterception(thisJoinPoint);
     }
