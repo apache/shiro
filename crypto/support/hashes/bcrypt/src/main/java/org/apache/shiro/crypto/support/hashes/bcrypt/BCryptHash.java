@@ -54,6 +54,7 @@ class BCryptHash extends AbstractCryptHash {
     private static final Logger LOG = LoggerFactory.getLogger(AbstractCryptHash.class);
 
     private static final String BCRYPT_ALGORITHM_BASE = "bcrypt";
+    private static final int BCRYPT_SALT_ENCODED_LENGTH = 22;
     private static final Set<String> ALGORITHMS_BCRYPT = new HashSet<>(
             Arrays.asList(BCRYPT_ALGORITHM_BASE + "2", BCRYPT_ALGORITHM_BASE + "2a",
                     BCRYPT_ALGORITHM_BASE + "2b", DEFAULT_ALGORITHM_NAME));
@@ -130,10 +131,15 @@ class BCryptHash extends AbstractCryptHash {
         final int cost = Integer.parseInt(parts[1].trim(), 10);
 
         final String dataSection = parts[2];
+        if (dataSection.length() <= BCRYPT_SALT_ENCODED_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Expected BCrypt data section with " + BCRYPT_SALT_ENCODED_LENGTH
+                            + "-character salt and hash, got length " + dataSection.length() + ".");
+        }
         final OpenBSDBase64.Default bcryptBase64 = new OpenBSDBase64.Default();
 
-        final String saltBase64 = dataSection.substring(0, 22);
-        final String bytesBase64 = dataSection.substring(22);
+        final String saltBase64 = dataSection.substring(0, BCRYPT_SALT_ENCODED_LENGTH);
+        final String bytesBase64 = dataSection.substring(BCRYPT_SALT_ENCODED_LENGTH);
         final byte[] salt = bcryptBase64.decode(saltBase64.getBytes(StandardCharsets.ISO_8859_1));
         final byte[] hashedData = bcryptBase64.decode(bytesBase64.getBytes(StandardCharsets.ISO_8859_1));
 

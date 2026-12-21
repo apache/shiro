@@ -27,6 +27,7 @@ import java.security.SecureRandom
 
 import static java.lang.Math.pow
 import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertThrows
 import static org.junit.jupiter.api.Assertions.assertTrue
 
 /**
@@ -93,6 +94,18 @@ class BCryptHashTest {
 
         // then
         assertTrue matchesPassword
+    }
+
+    @Test
+    void testFromStringRejectsShortDataSection() {
+        def malformed = [
+                '$2y$10$short',
+                '$2y$10$1234567890123456789012'
+        ]
+
+        malformed.each { input ->
+            assertThrows(IllegalArgumentException.class, { -> BCryptHash.fromString(input) })
+        }
     }
 
 }

@@ -149,6 +149,11 @@ class Argon2Hash extends AbstractCryptHash {
                     + ". Expected one of: " + ALGORITHMS_ARGON2);
         }
 
+        if (parts.length != 5) {
+            throw new IllegalArgumentException(
+                    "Expected 5 '$' separated tokens for Argon2 hash, got " + parts.length + ".");
+        }
+
         final int version = parseVersion(parts[1]);
         final String parameters = parts[2];
         final int memoryPowTwo = parseMemory(parameters);
