@@ -100,7 +100,9 @@ class BCryptHashTest {
     void testFromStringRejectsShortDataSection() {
         def malformed = [
                 '$2y$10$short',
-                '$2y$10$1234567890123456789012'
+                '$2y$10$1234567890123456789012',
+                '$2y$10$7rOjsAf2U/AKKqpMpCIn6et',
+                '$2y$10$7rOjsAf2U/AKKqpMpCIn6etuOXyQ86tp2Tn9xv6FyXl2T0QYc3.G'
         ]
 
         malformed.each { input ->

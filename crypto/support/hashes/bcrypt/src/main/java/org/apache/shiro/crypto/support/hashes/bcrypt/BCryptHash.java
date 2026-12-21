@@ -55,6 +55,8 @@ class BCryptHash extends AbstractCryptHash {
 
     private static final String BCRYPT_ALGORITHM_BASE = "bcrypt";
     private static final int BCRYPT_SALT_ENCODED_LENGTH = 22;
+    private static final int BCRYPT_HASH_ENCODED_LENGTH = 31;
+    private static final int BCRYPT_DATA_SECTION_LENGTH = BCRYPT_SALT_ENCODED_LENGTH + BCRYPT_HASH_ENCODED_LENGTH;
     private static final Set<String> ALGORITHMS_BCRYPT = new HashSet<>(
             Arrays.asList(BCRYPT_ALGORITHM_BASE + "2", BCRYPT_ALGORITHM_BASE + "2a",
                     BCRYPT_ALGORITHM_BASE + "2b", DEFAULT_ALGORITHM_NAME));
@@ -131,10 +133,10 @@ class BCryptHash extends AbstractCryptHash {
         final int cost = Integer.parseInt(parts[1].trim(), 10);
 
         final String dataSection = parts[2];
-        if (dataSection.length() <= BCRYPT_SALT_ENCODED_LENGTH) {
+        if (dataSection.length() != BCRYPT_DATA_SECTION_LENGTH) {
             throw new IllegalArgumentException(
-                    "Expected BCrypt data section with " + BCRYPT_SALT_ENCODED_LENGTH
-                            + "-character salt and hash, got length " + dataSection.length() + ".");
+                    "Expected BCrypt data section of length " + BCRYPT_DATA_SECTION_LENGTH
+                            + ", got length " + dataSection.length() + ".");
         }
         final OpenBSDBase64.Default bcryptBase64 = new OpenBSDBase64.Default();
 

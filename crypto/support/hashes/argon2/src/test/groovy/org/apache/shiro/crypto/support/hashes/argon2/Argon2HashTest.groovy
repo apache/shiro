@@ -92,6 +92,7 @@ class Argon2HashTest {
     @Test
     void testFromStringRejectsMalformedTokenCount() {
         def malformed = [
+                '$$',
                 '$argon2id',
                 '$argon2id$v=19',
                 '$argon2id$v=19$m=4096,t=3,p=4',
