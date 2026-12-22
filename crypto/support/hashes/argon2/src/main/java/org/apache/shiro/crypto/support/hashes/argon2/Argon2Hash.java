@@ -142,6 +142,12 @@ class Argon2Hash extends AbstractCryptHash {
         }
 
         final String[] parts = AbstractCryptHash.DELIMITER.split(input.substring(1));
+
+        if (parts.length != 5) {
+            throw new IllegalArgumentException(
+                    "Expected 5 '$' separated tokens for Argon2 hash, got " + parts.length + ".");
+        }
+
         final String algorithmName = parts[0].trim();
 
         if (!ALGORITHMS_ARGON2.contains(algorithmName)) {
