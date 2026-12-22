@@ -221,14 +221,9 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
         // otherwise only the declared ones need authentication.
 
         Set<String> methods = httpMethodsFromOptions((String[]) mappedValue);
-        boolean authcRequired = methods.isEmpty();
-        for (String m : methods) {
-            // list of methods is in upper case
-            if (httpMethod.toUpperCase(Locale.ROOT).equals(m)) {
-                authcRequired = true;
-                break;
-            }
-        }
+        // list of methods is in upper case
+        boolean authcRequired = methods.isEmpty() || httpMethod == null
+                || methods.contains(httpMethod.toUpperCase(Locale.ROOT));
 
         if (authcRequired) {
             return super.isAccessAllowed(request, response, mappedValue);
@@ -321,7 +316,7 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
      * That is:
      * <p/>
      * <code>String authzScheme = getAuthzScheme().toLowerCase();<br/>
-     * return authzHeader.toLowerCase().startsWith(authzScheme);</code>
+     * return authzHeader.trim().toLowerCase().startsWith(authzScheme);</code>
      *
      * @param authzHeader the 'Authorization' header value (guaranteed to be non-null if the
      *                    {@link #isLoginAttempt(ServletRequest, ServletResponse)} method is not overridden).
@@ -331,7 +326,7 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
     protected boolean isLoginAttempt(String authzHeader) {
         //SHIRO-415: use English Locale:
         String authzScheme = getAuthzScheme().toLowerCase(Locale.ROOT);
-        return authzHeader.toLowerCase(Locale.ROOT).startsWith(authzScheme);
+        return authzHeader.trim().toLowerCase(Locale.ROOT).startsWith(authzScheme);
     }
 
     /**
@@ -402,8 +397,8 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
      * Returns the username obtained from the
      * {@link #getAuthzHeader(ServletRequest) authorizationHeader}.
      * <p/>
-     * Once the {@code authzHeader} is split per the RFC (based on the space character ' '), the resulting split tokens
-     * are translated into the username/password pair by the
+     * Once the {@code authzHeader} is trimmed and split in two on the first run of whitespace,
+     * the resulting split tokens are translated into the username/password pair by the
      * {@link #getPrincipalsAndCredentials(String, String) getPrincipalsAndCredentials(scheme,encoded)} method.
      *
      * @param authorizationHeader the authorization header obtained from the request.
@@ -415,8 +410,8 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
         if (authorizationHeader == null) {
             return null;
         }
-        String[] authTokens = authorizationHeader.split(" ");
-        if (authTokens == null || authTokens.length < 2) {
+        String[] authTokens = authorizationHeader.trim().split("\\s+", 2);
+        if (authTokens.length < 2) {
             return null;
         }
         return getPrincipalsAndCredentials(authTokens[0], authTokens[1]);

@@ -325,6 +325,57 @@ public class BasicHttpFilterAuthenticationTest extends SecurityManagerTestSuppor
         });
     }
 
+    @Test
+    public void createTokenInvalidBase64Header() {
+        testFilter = new BasicHttpAuthenticationFilter();
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getHeader("Authorization")).thenReturn("Basic !!!not_base64!!!");
+        when(request.getRemoteHost()).thenReturn("localhost");
+
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        runWithSubject(subject -> {
+            AuthenticationToken token = testFilter.createToken(request, response);
+            assertNotNull(token);
+            assertTrue(token instanceof UsernamePasswordToken);
+            UsernamePasswordToken upToken = (UsernamePasswordToken) token;
+            assertEquals("", upToken.getUsername());
+            assertEquals(0, upToken.getPassword().length);
+        });
+    }
+
+    @Test
+    public void createTokenWithExtraWhitespaceInHeader() {
+        testFilter = new BasicHttpAuthenticationFilter();
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getHeader("Authorization")).thenReturn("  Basic   " + new String(Base64.encode("pedro:secret".getBytes())));
+        when(request.getRemoteHost()).thenReturn("localhost");
+
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        runWithSubject(subject -> {
+            assertTrue(testFilter.isLoginAttempt(request, response));
+            AuthenticationToken token = testFilter.createToken(request, response);
+            assertTrue(token instanceof UsernamePasswordToken);
+            UsernamePasswordToken upToken = (UsernamePasswordToken) token;
+            assertEquals("pedro", upToken.getUsername());
+            assertEquals("secret", new String(upToken.getPassword()));
+        });
+    }
+
+    @Test
+    public void isAccessAllowedWithNullHttpMethod() {
+        testFilter = new BasicHttpAuthenticationFilter();
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(request.getMethod()).thenReturn(null);
+
+        runWithSubject(subject -> {
+            boolean accessAllowed = testFilter.isAccessAllowed(request, response, new String[]{"POST"});
+            assertFalse(accessAllowed);
+        });
+    }
+
     private String createAuthorizationHeader(String username, String password) {
         return "Basic " + new String(Base64.encode((username + ":" + password).getBytes()));
     }
