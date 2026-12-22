@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_PREDICATE_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_URL_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_WAITTIME_ATTR_NAME;
+import static org.apache.shiro.ee.filters.FormAuthenticationFilter.SUCCESS_URL_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.NO_PREDICATE;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isUnloadRequest;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.savePostDataForResubmit;
@@ -54,6 +55,8 @@ class AuthenticationFilterDelegate {
         boolean isLoginRequest(ServletRequest request, ServletResponse response);
 
         String getLoginUrl();
+
+        String getSuccessUrl();
 
         boolean preHandle(ServletRequest request, ServletResponse response) throws Exception;
 
@@ -86,6 +89,7 @@ class AuthenticationFilterDelegate {
         }
         try {
             request.setAttribute(LOGIN_URL_ATTR_NAME, methods.getLoginUrl());
+            request.setAttribute(SUCCESS_URL_ATTR_NAME, methods.getSuccessUrl());
         } catch (UnsupportedOperationException e) {
             // LogoutFilter does not support this, safely ignore
         }

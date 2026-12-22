@@ -53,6 +53,11 @@ public class PassThruAuthenticationFilter extends org.apache.shiro.web.filter.au
         }
 
         @Override
+        public String getSuccessUrl() {
+            return PassThruAuthenticationFilter.super.getSuccessUrl();
+        }
+
+        @Override
         public boolean preHandle(ServletRequest request, ServletResponse response) throws Exception {
             return PassThruAuthenticationFilter.super.preHandle(request, response);
         }

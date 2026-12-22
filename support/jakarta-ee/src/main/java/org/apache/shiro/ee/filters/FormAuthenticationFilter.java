@@ -41,6 +41,7 @@ public class FormAuthenticationFilter extends org.apache.shiro.web.filter.authc.
     static final String LOGIN_PREDICATE_ATTR_NAME = "org.apache.shiro.ee.login-predicate";
     static final String LOGIN_WAITTIME_ATTR_NAME = "org.apache.shiro.ee.login-wait-time";
     static final String LOGIN_URL_ATTR_NAME = "org.apache.shiro.ee.login-url";
+    static final String SUCCESS_URL_ATTR_NAME = "org.apache.shiro.ee.success-url";
     static final FallbackPredicate NO_PREDICATE = (path, request) -> false;
     private final @Delegate AuthenticationFilterDelegate delegate;
 
@@ -67,6 +68,11 @@ public class FormAuthenticationFilter extends org.apache.shiro.web.filter.authc.
         }
 
         @Override
+        public String getSuccessUrl() {
+            return FormAuthenticationFilter.super.getSuccessUrl();
+        }
+
+        @Override
         public boolean preHandle(ServletRequest request, ServletResponse response) throws Exception {
             return FormAuthenticationFilter.super.preHandle(request, response);
         }
@@ -81,7 +87,7 @@ public class FormAuthenticationFilter extends org.apache.shiro.web.filter.authc.
                                      ServletResponse response) throws Exception {
         if (request instanceof HttpServletRequest) {
             FallbackPredicate loginFallbackType = (FallbackPredicate) request.getAttribute(LOGIN_PREDICATE_ATTR_NAME);
-            redirectToSaved(WebUtils.toHttp(request), WebUtils.toHttp(response), loginFallbackType, "/");
+            redirectToSaved(WebUtils.toHttp(request), WebUtils.toHttp(response), loginFallbackType, getSuccessUrl());
         }
         return false;
     }

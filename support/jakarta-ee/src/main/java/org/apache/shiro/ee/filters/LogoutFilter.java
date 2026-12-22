@@ -56,6 +56,11 @@ public class LogoutFilter extends org.apache.shiro.web.filter.authc.LogoutFilter
         }
 
         @Override
+        public String getSuccessUrl() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean preHandle(ServletRequest request, ServletResponse response) throws Exception {
             if (isPostOnlyLogout() && isPostRequest(request) && !shouldSavePostData(WebUtils.toHttp(request))) {
                 WebUtils.toHttp(response).setStatus(HttpServletResponse.SC_FORBIDDEN);
