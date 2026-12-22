@@ -18,14 +18,21 @@
  */
 package org.apache.shiro.aspectj;
 
+import org.apache.shiro.aop.AnnotationHierarchy;
 import org.apache.shiro.aop.MethodInvocation;
 import org.apache.shiro.authz.aop.AnnotationsAuthorizingMethodInterceptor;
+import org.apache.shiro.authz.aop.AuthorizationAnnotations;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Extends the annotations authorizing method interceptor class hierarchy to adapt
@@ -39,6 +46,40 @@ public class AspectjAnnotationsAuthorizingMethodInterceptor extends AnnotationsA
      * This class's private log instance.
      */
     private static final Logger LOGGER = LoggerFactory.getLogger(AspectjAnnotationsAuthorizingMethodInterceptor.class);
+
+    private final Collection<Class<? extends Annotation>> annotationTypes;
+
+    // Remembers per class whether a method has one of the annotations, so each hierarchy is searched only once.
+    private final ClassValue<Map<Method, Boolean>> requiresAuthorization = new ClassValue<>() {
+        @Override
+        protected Map<Method, Boolean> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<>();
+        }
+    };
+
+    /**
+     * Constructs an AspectJ method interceptor for the default Shiro authorization annotations.
+     */
+    public AspectjAnnotationsAuthorizingMethodInterceptor() {
+        this(AuthorizationAnnotations.shiroTypes());
+    }
+
+    AspectjAnnotationsAuthorizingMethodInterceptor(Collection<Class<? extends Annotation>> annotationTypes) {
+        super(null, annotationTypes);
+        this.annotationTypes = annotationTypes;
+    }
+
+    /**
+     * Tells whether any of this interceptor's annotations applies to the join point,
+     * directly or through the hierarchy of the target class.
+     */
+    boolean requiresAuthorization(JoinPoint joinPoint) {
+        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
+        Object target = joinPoint.getTarget();
+        Class<?> type = target != null ? target.getClass() : method.getDeclaringClass();
+        return requiresAuthorization.get(type).computeIfAbsent(method, invoked -> annotationTypes.stream()
+                .anyMatch(annotation -> AnnotationHierarchy.findAnnotation(invoked, type, annotation) != null));
+    }
 
     /**
      * Performs the method interception of the before advice at the specified joint point.

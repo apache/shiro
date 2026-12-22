@@ -29,10 +29,14 @@ import org.apache.shiro.authz.UnauthenticatedException;
 import org.apache.shiro.env.BasicIniEnvironment;
 import org.apache.shiro.mgt.SecurityManager;
 import org.apache.shiro.subject.Subject;
+import org.example.shiro.aspectj.HierarchyFixtures.AddsMethodToJsr250SecuredBase;
 import org.example.shiro.aspectj.HierarchyFixtures.AddsMethodToSecuredBase;
 import org.example.shiro.aspectj.HierarchyFixtures.ComposedOnMethod;
 import org.example.shiro.aspectj.HierarchyFixtures.ComposedOnType;
+import org.example.shiro.aspectj.HierarchyFixtures.ImplementsJsr250SecuredMethod;
 import org.example.shiro.aspectj.HierarchyFixtures.ImplementsSecuredMethod;
+import org.example.shiro.aspectj.HierarchyFixtures.Jsr250ComposedOnMethod;
+import org.example.shiro.aspectj.HierarchyFixtures.OverridesJsr250SecuredMethod;
 import org.example.shiro.aspectj.HierarchyFixtures.OverridesSecuredMethod;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -60,7 +64,13 @@ class HierarchyAspectTest {
                 named("new method in a subclass of an annotated class", () -> new AddsMethodToSecuredBase().run()),
                 named("composed annotation on a method", () -> new ComposedOnMethod().run()),
                 named("composed annotation on a class", () -> new ComposedOnType().run()),
-                named("static method of a class with a composed annotation", ComposedOnType::runStatic));
+                named("static method of a class with a composed annotation", ComposedOnType::runStatic),
+                named("JSR-250 annotation on an interface method", () -> new ImplementsJsr250SecuredMethod().run()),
+                named("JSR-250 annotation on an overridden superclass method",
+                        () -> new OverridesJsr250SecuredMethod().run()),
+                named("new method in a subclass of a JSR-250 annotated class",
+                        () -> new AddsMethodToJsr250SecuredBase().run()),
+                named("composed JSR-250 annotation on a method", () -> new Jsr250ComposedOnMethod().run()));
     }
 
     @ParameterizedTest

@@ -18,17 +18,10 @@
  */
 package org.apache.shiro.aspectj;
 
-import java.lang.reflect.Method;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-import org.apache.shiro.aop.AnnotationHierarchy;
-import org.apache.shiro.authz.aop.AuthorizationAnnotations;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
-import org.aspectj.lang.reflect.MethodSignature;
 
 /**
  * Enforces Shiro's authorization annotations, such as {@code @RequiresPermissions}, on woven classes.
@@ -42,15 +35,6 @@ import org.aspectj.lang.reflect.MethodSignature;
  */
 @Aspect
 public class ShiroAnnotationAuthorizingAspect {
-
-    // Remembers per class whether a method has a Shiro annotation, so each hierarchy is searched only once.
-    private static final ClassValue<Map<Method, Boolean>> REQUIRES_AUTHORIZATION = new ClassValue<>() {
-        @Override
-        protected Map<Method, Boolean> computeValue(Class<?> type) {
-            return new ConcurrentHashMap<>();
-        }
-    };
-
     private static final String pointCutExpression =
             "execution(@org.apache.shiro.authz.annotation.RequiresAuthentication * *(..)) || " +
                     "execution(* (@org.apache.shiro.authz.annotation.RequiresAuthentication *).*(..)) || " +
@@ -83,17 +67,8 @@ public class ShiroAnnotationAuthorizingAspect {
 
     @Before("mayRequireAuthorization()")
     public void executeAnnotatedMethod(JoinPoint thisJoinPoint) throws Throwable {
-        if (requiresAuthorization(thisJoinPoint)) {
+        if (interceptor.requiresAuthorization(thisJoinPoint)) {
             interceptor.performBeforeInterception(thisJoinPoint);
         }
-    }
-
-    private static boolean requiresAuthorization(JoinPoint joinPoint) {
-        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
-        Object target = joinPoint.getTarget();
-        Class<?> type = target != null ? target.getClass() : method.getDeclaringClass();
-        return REQUIRES_AUTHORIZATION.get(type).computeIfAbsent(method, invoked ->
-                AuthorizationAnnotations.shiroTypes().stream()
-                        .anyMatch(annotation -> AnnotationHierarchy.findAnnotation(invoked, type, annotation) != null));
     }
 }
