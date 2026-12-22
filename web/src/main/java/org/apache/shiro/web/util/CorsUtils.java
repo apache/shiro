@@ -62,7 +62,7 @@ public interface CorsUtils {
      * @return {@code true} if the request is a valid CORS preflight request; {@code false} otherwise
      */
     static boolean isPreFlightRequest(HttpServletRequest request) {
-        return (request.getMethod().equals(OPTIONS)
+        return (OPTIONS.equals(request.getMethod())
                 && StringUtils.hasText(request.getHeader(ORIGIN))
                 && StringUtils.hasText(request.getHeader(ACCESS_CONTROL_REQUEST_METHOD)));
     }

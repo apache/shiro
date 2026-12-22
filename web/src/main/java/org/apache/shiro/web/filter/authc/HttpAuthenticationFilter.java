@@ -221,12 +221,14 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
         // otherwise only the declared ones need authentication.
 
         Set<String> methods = httpMethodsFromOptions((String[]) mappedValue);
-        boolean authcRequired = methods.isEmpty();
-        for (String m : methods) {
-            // list of methods is in upper case
-            if (httpMethod.toUpperCase(Locale.ROOT).equals(m)) {
-                authcRequired = true;
-                break;
+        boolean authcRequired = methods.isEmpty() || httpMethod == null;
+        if (!authcRequired) {
+            for (String m : methods) {
+                // list of methods is in upper case
+                if (httpMethod.toUpperCase(Locale.ROOT).equals(m)) {
+                    authcRequired = true;
+                    break;
+                }
             }
         }
 
@@ -331,7 +333,7 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
     protected boolean isLoginAttempt(String authzHeader) {
         //SHIRO-415: use English Locale:
         String authzScheme = getAuthzScheme().toLowerCase(Locale.ROOT);
-        return authzHeader.toLowerCase(Locale.ROOT).startsWith(authzScheme);
+        return authzHeader.trim().toLowerCase(Locale.ROOT).startsWith(authzScheme);
     }
 
     /**
@@ -415,8 +417,8 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
         if (authorizationHeader == null) {
             return null;
         }
-        String[] authTokens = authorizationHeader.split(" ");
-        if (authTokens == null || authTokens.length < 2) {
+        String[] authTokens = authorizationHeader.trim().split("\\s+", 2);
+        if (authTokens.length < 2) {
             return null;
         }
         return getPrincipalsAndCredentials(authTokens[0], authTokens[1]);

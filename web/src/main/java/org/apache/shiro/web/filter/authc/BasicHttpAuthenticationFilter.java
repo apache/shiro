@@ -129,7 +129,12 @@ public class BasicHttpAuthenticationFilter extends HttpAuthenticationFilter {
      */
     @Override
     protected String[] getPrincipalsAndCredentials(String scheme, String encoded) {
-        String decoded = Base64.decodeToString(encoded);
-        return decoded.split(":", 2);
+        try {
+            String decoded = Base64.decodeToString(encoded);
+            return decoded.split(":", 2);
+        } catch (IllegalArgumentException e) {
+            LOGGER.debug("Unable to Base64 decode Basic authentication header", e);
+            return null;
+        }
     }
 }
