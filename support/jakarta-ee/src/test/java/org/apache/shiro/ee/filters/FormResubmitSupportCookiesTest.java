@@ -85,6 +85,21 @@ class FormResubmitSupportCookiesTest {
     }
 
     @Test
+    void insecureRootContextCookieUsesRootPath() {
+        var cookie = added(false, "", 1);
+        assertThat(cookie.getPath()).isEqualTo("/");
+    }
+
+    @Test
+    void plainRootContextCookieDeletionUsesRootPath() {
+        when(servletContext.getContextPath()).thenReturn("");
+        deleteCookie(response, servletContext, WebUtils.SAVED_REQUEST_KEY, false);
+        var cookies = ArgumentCaptor.forClass(Cookie.class);
+        verify(response).addCookie(cookies.capture());
+        assertThat(cookies.getValue().getPath()).isEqualTo("/");
+    }
+
+    @Test
     void deletionMatchesTheCookieItDeletes() {
         var cookie = added(true, "/my-app", 0);
         assertThat(cookie.getName()).isEqualTo(cookieName(servletContext, SHIRO_FORM_DATA_KEY));

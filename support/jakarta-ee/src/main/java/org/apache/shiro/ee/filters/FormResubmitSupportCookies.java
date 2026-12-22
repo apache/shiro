@@ -52,7 +52,10 @@ public class FormResubmitSupportCookies {
             boolean useHostPrefix) {
         var cookie = new Cookie(useHostPrefix ? cookieName(servletContext, baseName) : baseName, value);
         boolean secure = useHostPrefix && isFormResubmitSecureCookies(servletContext);
-        cookie.setPath(secure ? "/" : servletContext.getContextPath());
+        String contextPath = servletContext.getContextPath();
+        // An empty Path attribute makes clients fall back to the request directory (RFC 6265
+        // section 5.2.4), so a root-context application must use "/" explicitly.
+        cookie.setPath(secure || contextPath.isEmpty() ? "/" : contextPath);
         cookie.setSecure(secure);
         cookie.setMaxAge(maxAge);
         return cookie;
