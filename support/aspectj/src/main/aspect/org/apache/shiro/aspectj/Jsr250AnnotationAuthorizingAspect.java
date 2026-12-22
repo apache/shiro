@@ -30,8 +30,13 @@ import org.aspectj.lang.annotation.RequiredTypes;
 import java.util.List;
 
 /**
- * Aspect that adds a before advice for invocations of methods or classes annotated with JSR-250 security annotations.
+ * Enforces the JSR-250 security annotations {@code @RolesAllowed}, {@code @PermitAll} and {@code @DenyAll}
+ * on woven classes.
+ * <p>
+ * Shiro also recognizes them on interfaces and superclasses, and in composed annotations.
  * Only woven when {@code jakarta.annotation} is present on the classpath.
+ * <p>
+ * Every woven method is checked, see {@link ShiroAnnotationAuthorizingAspect} for how to limit the weaving scope.
  */
 @Aspect
 @RequiredTypes({
@@ -57,8 +62,17 @@ public class Jsr250AnnotationAuthorizingAspect {
     void anyJsr250AnnotatedMethod() {
     }
 
-    @Before("anyJsr250AnnotatedMethod()")
+    // A pointcut only sees annotations on the method or class itself, so it cannot tell whether a method
+    // inherits one. Match every method of the application and let AnnotationHierarchy decide.
+    // Shiro's own classes are excluded so that Shiro does not check itself.
+    @Pointcut("execution(* *(..)) && !within(org.apache.shiro..*)")
+    void applicationMethod() {
+    }
+
+    @Before("anyJsr250AnnotatedMethod() || applicationMethod()")
     public void executeAnnotatedMethod(JoinPoint thisJoinPoint) throws Throwable {
-        interceptor.performBeforeInterception(thisJoinPoint);
+        if (interceptor.requiresAuthorization(thisJoinPoint)) {
+            interceptor.performBeforeInterception(thisJoinPoint);
+        }
     }
 }

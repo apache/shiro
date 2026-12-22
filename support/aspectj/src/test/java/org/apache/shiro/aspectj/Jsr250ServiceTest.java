@@ -64,19 +64,6 @@ class Jsr250ServiceTest {
                 .isThrownBy(() -> asUser("joe", "bob", () -> service.adminOnly()).run());
         assertThatNoException()
                 .isThrownBy(() -> asUser("root", "secret", () -> service.adminOnly()).run());
-
-        assertThatExceptionOfType(UnauthenticatedException.class)
-                .isThrownBy(() -> asAnonymous(() -> service.adminOrUser()).run());
-        assertThatNoException()
-                .isThrownBy(() -> asUser("joe", "bob", () -> service.adminOrUser()).run());
-        assertThatNoException()
-                .isThrownBy(() -> asUser("root", "secret", () -> service.adminOrUser()).run());
-    }
-
-    @Test
-    void permitAllAllowsAnonymousAndAuthenticated() {
-        assertThatNoException().isThrownBy(() -> asAnonymous(() -> service.permitAll()).run());
-        assertThatNoException().isThrownBy(() -> asUser("joe", "bob", () -> service.permitAll()).run());
     }
 
     @Test

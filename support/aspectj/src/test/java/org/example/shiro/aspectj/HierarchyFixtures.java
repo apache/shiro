@@ -18,6 +18,7 @@
  */
 package org.example.shiro.aspectj;
 
+import jakarta.annotation.security.RolesAllowed;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -27,7 +28,7 @@ import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.apache.shiro.authz.annotation.RequiresRoles;
 
 /**
- * Classes whose Shiro annotations an AspectJ pointcut cannot see directly.
+ * Classes whose Shiro and JSR-250 annotations an AspectJ pointcut cannot see directly.
  */
 final class HierarchyFixtures {
 
@@ -89,6 +90,50 @@ final class HierarchyFixtures {
         @Override
         public String toString() {
             return "secured toString";
+        }
+    }
+
+    @RolesAllowed("admin")
+    @Target({ElementType.TYPE, ElementType.METHOD})
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface Jsr250AdminOnly {
+    }
+
+    interface Jsr250SecuredMethodInterface {
+        @RolesAllowed("admin")
+        void run();
+    }
+
+    static class ImplementsJsr250SecuredMethod implements Jsr250SecuredMethodInterface {
+        @Override
+        public void run() {
+        }
+    }
+
+    static class Jsr250SecuredMethodBase {
+        @RolesAllowed("admin")
+        public void run() {
+        }
+    }
+
+    static class OverridesJsr250SecuredMethod extends Jsr250SecuredMethodBase {
+        @Override
+        public void run() {
+        }
+    }
+
+    @RolesAllowed("admin")
+    static class Jsr250SecuredBase {
+    }
+
+    static class AddsMethodToJsr250SecuredBase extends Jsr250SecuredBase {
+        public void run() {
+        }
+    }
+
+    static class Jsr250ComposedOnMethod {
+        @Jsr250AdminOnly
+        public void run() {
         }
     }
 }

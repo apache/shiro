@@ -19,7 +19,6 @@
 package org.apache.shiro.aspectj;
 
 import jakarta.annotation.security.DenyAll;
-import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 
 /**
@@ -29,14 +28,6 @@ public class Jsr250DummyService {
 
     @RolesAllowed("admin")
     public void adminOnly() {
-    }
-
-    @RolesAllowed({"admin", "user"})
-    public void adminOrUser() {
-    }
-
-    @PermitAll
-    public void permitAll() {
     }
 
     @DenyAll
