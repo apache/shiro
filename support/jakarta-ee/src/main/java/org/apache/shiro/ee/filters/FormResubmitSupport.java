@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import static org.apache.shiro.ee.listeners.IniEnvironment.hasFacesContext;
+import static org.omnifaces.config.OmniFaces.OMNIFACES_EVENT_PARAM_NAME;
 import static org.apache.shiro.web.filter.authz.PortFilter.DEFAULT_HTTP_PORT;
 import static org.apache.shiro.web.filter.authz.PortFilter.HTTP_SCHEME;
 import static org.apache.shiro.web.filter.authz.SslFilter.DEFAULT_HTTPS_PORT;
@@ -87,13 +88,14 @@ public class FormResubmitSupport {
     static final String SESSION_EXPIRED_PARAMETER = "org.apache.shiro.sessionExpired";
     static final String REBUILD_EXPIRED_VIEW = "org.apache.shiro.rebuild-expired-view";
     static final String FORM_DATA_CACHE = "org.apache.shiro.form-data-cache";
+    static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
+    static final String ORIGIN = "Origin";
     // encoded view state
     private static final String FACES_VIEW_STATE = "jakarta.faces.ViewState";
     private static final String FACES_PARTIAL_PREFIX = "jakarta.faces.partial.";
     private static final String FACES_BEHAVIOR_PREFIX = "jakarta.faces.behavior.";
-    private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
-    private static final String ORIGIN = "Origin";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
+    private static final String UNLOAD_EVENT = "unload";
 
     static class HttpMethod {
         static final String GET = "GET";
@@ -240,7 +242,9 @@ public class FormResubmitSupport {
             Servlets.addResponseCookie(request, response, WebUtils.SAVED_REQUEST_KEY,
                     rememberMeManager.getCipherService().encrypt(path.getBytes(StandardCharsets.UTF_8),
                             rememberMeManager.getEncryptionCipherKey()).toBase64(),
-                    null, request.getContextPath(),
+                    // Root context: an empty cookie Path would scope the cookie to the
+                    // request directory instead of the whole application (RFC 6265 5.2.4).
+                    null, request.getContextPath().isEmpty() ? "/" : request.getContextPath(),
                     // cookie age = session timeout
                     getCookieAge(request, getSecurityManager()));
         }
@@ -424,7 +428,8 @@ public class FormResubmitSupport {
             redirectPath = referer;
         }
         if (useFallback) {
-            doFacesRedirect(request, response, request.getContextPath() + fallbackPath);
+            doFacesRedirect(request, response,
+                    fallbackPath.startsWith("/") ? request.getContextPath() + fallbackPath : fallbackPath);
         } else {
             doFacesRedirect(request, response, redirectPath);
         }
@@ -665,6 +670,17 @@ public class FormResubmitSupport {
         }
 
         return originMatchesRequest(request, request.getHeader(ORIGIN));
+    }
+
+    /**
+     * OmniFaces sends unload request when a user navigates away from a page with {@code @ViewScoped} beans.
+     * Since OmniFaces 5.5.9, the event always sends the query string,
+     * so the body doesn't need to be read.
+     */
+    static boolean isUnloadRequest(HttpServletRequest request) {
+        return isPostRequest(request)
+                && Servlets.toParameterMap(Objects.requireNonNullElse(request.getQueryString(), ""))
+                .getOrDefault(OMNIFACES_EVENT_PARAM_NAME, List.of()).contains(UNLOAD_EVENT);
     }
 
     static boolean originMatchesRequest(HttpServletRequest request, String originHeader) {

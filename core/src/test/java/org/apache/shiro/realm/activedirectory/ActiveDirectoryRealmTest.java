@@ -21,6 +21,7 @@ package org.apache.shiro.realm.activedirectory;
 import java.util.Optional;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.UnavailableSecurityManagerException;
+import org.apache.shiro.authc.AccountException;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
@@ -56,10 +57,13 @@ import javax.naming.directory.SearchControls;
 import javax.naming.directory.SearchResult;
 import javax.naming.ldap.LdapContext;
 import javax.naming.ldap.Rdn;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 import static org.apache.shiro.test.AbstractShiroTest.GLOBAL_SECURITY_MANAGER_RESOURCE;
 import static org.easymock.EasyMock.anyObject;
@@ -197,6 +201,26 @@ public class ActiveDirectoryRealmTest {
 
         activeDirectoryRealm.queryForAuthenticationInfo(token, factory);
 
+        verify(factory);
+    }
+
+    @Test
+    void emptyUsernameIsRejectedBeforeBind() {
+        var activeDirectoryRealm = new ActiveDirectoryRealm();
+        LdapContextFactory factory = createMock(LdapContextFactory.class);
+        replay(factory);
+
+        // Arrays.asList() because List.of() does not allow null
+        for (String username : Arrays.asList(null, "", " ", "\t")) {
+            // some directories treat an empty DN as an anonymous bind even when a password is sent
+            for (String password : List.of("", "anything")) {
+                var token = new UsernamePasswordToken(username, password);
+                assertThatThrownBy(() -> activeDirectoryRealm.queryForAuthenticationInfo(token, factory))
+                        .as("username [%s], password [%s]", username, password)
+                        .isInstanceOf(AccountException.class);
+            }
+        }
+        // no LDAP bind must have been attempted
         verify(factory);
     }
 

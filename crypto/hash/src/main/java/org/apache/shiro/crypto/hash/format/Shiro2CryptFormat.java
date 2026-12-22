@@ -127,6 +127,9 @@ public class Shiro2CryptFormat implements ModularCryptFormat, ParsableHashFormat
 
         final String suffix = formatted.substring(MCF_PREFIX.length());
         final String[] parts = suffix.split("\\$");
+        if (suffix.isEmpty() || parts.length == 0 || parts[0].isEmpty()) {
+            throw new IllegalArgumentException("The argument is not a valid '" + ID + "' formatted hash.");
+        }
         final String algorithmName = parts[0];
 
         HashSpi kdfHash = HashProvider.getByAlgorithmName(algorithmName)

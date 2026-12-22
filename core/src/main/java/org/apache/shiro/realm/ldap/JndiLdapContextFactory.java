@@ -509,7 +509,9 @@ public class JndiLdapContextFactory implements LdapContextFactory {
     protected void validateAuthenticationInfo(Hashtable<String, Object> environment)
             throws AuthenticationException {
         // validate when using Simple auth both principal and credentials are set
-        if (SIMPLE_AUTHENTICATION_MECHANISM_NAME.equals(environment.get(Context.SECURITY_AUTHENTICATION))) {
+        // the JNDI LDAP provider matches the mechanism name ignoring case, so the same is done here
+        if (SIMPLE_AUTHENTICATION_MECHANISM_NAME.equalsIgnoreCase(
+                String.valueOf(environment.get(Context.SECURITY_AUTHENTICATION)))) {
 
             // only validate credentials if we have a non-empty principal
             if (environment.get(Context.SECURITY_PRINCIPAL) != null

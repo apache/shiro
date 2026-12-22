@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 import jakarta.servlet.ServletContext;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,6 +103,32 @@ public class EnvironmentLoaderServiceTest {
 
         verify(servletContext).getInitParameter(EnvironmentLoader.ENVIRONMENT_CLASS_PARAM);
         verify(environmentLoader).doLoadWebEnvironmentsFromServiceLoader();
+    }
+
+    @Test
+    void serviceLoaderDisabledTest() {
+        ServletContext servletContext = mock(ServletContext.class);
+
+        EnvironmentLoader environmentLoader = new EnvironmentLoader() {
+            @Override
+            protected boolean isServiceLoaderEnabled(ServletContext ctx) {
+                return false;
+            }
+
+            @Override
+            protected Class<? extends WebEnvironment> getDefaultWebEnvironmentClass(ServletContext ctx) {
+                return DefaultWebEnvironment.class;
+            }
+
+            @Override
+            protected Iterator<WebEnvironment> doLoadWebEnvironmentsFromServiceLoader() {
+                return Collections.<WebEnvironment>singletonList(new WebEnvironmentStub()).iterator();
+            }
+        };
+
+        WebEnvironment environment = environmentLoader.determineWebEnvironment(servletContext);
+
+        assertThat(environment).isInstanceOf(DefaultWebEnvironment.class);
     }
 
     @Test

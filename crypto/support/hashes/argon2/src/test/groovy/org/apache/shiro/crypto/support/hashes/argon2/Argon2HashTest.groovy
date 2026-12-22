@@ -89,4 +89,20 @@ class Argon2HashTest {
         assertEquals saltDataPart, recreatedSaltDataPart
     }
 
+    @Test
+    void testFromStringRejectsMalformedTokenCount() {
+        def malformed = [
+                '$$',
+                '$argon2id',
+                '$argon2id$v=19',
+                '$argon2id$v=19$m=4096,t=3,p=4',
+                '$argon2id$v=19$m=4096,t=3,p=4$salt',
+                '$argon2id$v=19$m=4096,t=3,p=4$salt$digest$extra'
+        ]
+
+        malformed.each { input ->
+            assertThrows(IllegalArgumentException.class, { -> Argon2Hash.fromString(input) })
+        }
+    }
+
 }

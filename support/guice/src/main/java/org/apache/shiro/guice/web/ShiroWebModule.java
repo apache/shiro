@@ -146,6 +146,19 @@ public abstract class ShiroWebModule extends ShiroModule {
         return Collections.singletonList(filterConfig(INVALID_REQUEST));
     }
 
+    /**
+     * Returns whether requests that match none of the configured filter chains are allowed through.
+     * The default is {@code false}, so such requests are denied by {@link NoAccessFilter}.
+     * Override this method and return {@code true} to allow them, or map {@code /**} explicitly
+     * with {@link #addFilterChain(String, Key[])}.
+     *
+     * @return {@code true} if the default filter chain will allow access if no other filter chain matches.
+     * @since 3.1
+     */
+    public boolean isAllowAccessByDefault() {
+        return false;
+    }
+
     @Override
     @SuppressWarnings("unchecked")
     protected final void configureShiro() {
@@ -160,8 +173,13 @@ public abstract class ShiroWebModule extends ShiroModule {
 
         // add default matching route if not already set
         if (!filterChains.containsKey("/**")) {
-            // no config, this will add only the global filters
-            this.addFilterChain("/**", new FilterConfig<?>[0]);
+            if (isAllowAccessByDefault()) {
+                // this will add only the global filters
+                this.addFilterChain("/**", new FilterConfig<?>[0]);
+            } else {
+                // deny anything the configured chains did not match, same as the INI and Spring configurations
+                this.addFilterChain("/**", filterConfig(NO_ACCESS));
+            }
         }
 
         bind(FilterChainResolver.class).toProvider(new FilterChainResolverProvider(setupFilterChainConfigs()));

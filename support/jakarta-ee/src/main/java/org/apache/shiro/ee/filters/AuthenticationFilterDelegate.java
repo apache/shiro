@@ -26,13 +26,16 @@ import org.apache.shiro.web.util.WebUtils;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_PREDICATE_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_URL_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_WAITTIME_ATTR_NAME;
+import static org.apache.shiro.ee.filters.FormAuthenticationFilter.SUCCESS_URL_ATTR_NAME;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.NO_PREDICATE;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.isUnloadRequest;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.savePostDataForResubmit;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.saveRequestReferer;
 import static org.apache.shiro.ee.filters.LogoutFilter.LOGOUT_PREDICATE_ATTR_NAME;
@@ -52,6 +55,8 @@ class AuthenticationFilterDelegate {
         boolean isLoginRequest(ServletRequest request, ServletResponse response);
 
         String getLoginUrl();
+
+        String getSuccessUrl();
 
         boolean preHandle(ServletRequest request, ServletResponse response) throws Exception;
 
@@ -84,6 +89,7 @@ class AuthenticationFilterDelegate {
         }
         try {
             request.setAttribute(LOGIN_URL_ATTR_NAME, methods.getLoginUrl());
+            request.setAttribute(SUCCESS_URL_ATTR_NAME, methods.getSuccessUrl());
         } catch (UnsupportedOperationException e) {
             // LogoutFilter does not support this, safely ignore
         }
@@ -151,8 +157,13 @@ class AuthenticationFilterDelegate {
      * @throws IOException
      */
     public void saveRequestAndRedirectToLogin(ServletRequest request, ServletResponse response) throws IOException {
-        if (request instanceof HttpServletRequest) {
-            FormResubmitSupport.saveRequest(WebUtils.toHttp(request), WebUtils.toHttp(response), false);
+        if (request instanceof HttpServletRequest httpRequest) {
+            if (isUnloadRequest(httpRequest)) {
+                // no session means no view scoped beans to destroy, and nothing to come back to after login
+                WebUtils.toHttp(response).setStatus(HttpServletResponse.SC_NO_CONTENT);
+                return;
+            }
+            FormResubmitSupport.saveRequest(httpRequest, WebUtils.toHttp(response), false);
         }
         redirectToLogin(request, response);
     }

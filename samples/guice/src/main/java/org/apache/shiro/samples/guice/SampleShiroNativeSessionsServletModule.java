@@ -64,6 +64,8 @@ public class SampleShiroNativeSessionsServletModule extends ShiroWebModule {
                 filterConfig(AUTHC),
                 filterConfig(ROLES, "b2bClient"),
                 filterConfig(PERMS, "remote:invoke:lan,wan"));
+        // everything else is public
+        this.addFilterChain("/**", ANON);
     }
 
     @Provides
