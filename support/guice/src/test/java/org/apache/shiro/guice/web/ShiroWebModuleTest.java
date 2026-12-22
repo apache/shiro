@@ -36,6 +36,7 @@ import org.apache.shiro.web.env.WebEnvironment;
 import org.apache.shiro.web.filter.InvalidRequestFilter;
 import org.apache.shiro.web.filter.authc.BasicHttpAuthenticationFilter;
 import org.apache.shiro.web.filter.authc.FormAuthenticationFilter;
+import org.apache.shiro.web.filter.authc.NoAccessFilter;
 import org.apache.shiro.web.filter.authz.PermissionsAuthorizationFilter;
 import org.apache.shiro.web.filter.authz.RolesAuthorizationFilter;
 import org.apache.shiro.web.filter.PathMatchingFilter;
@@ -396,6 +397,8 @@ public class ShiroWebModuleTest {
         assertThat(filterChain).isInstanceOf(SimpleFilterChain.class);
 
         assertThat(getNextFilter((SimpleFilterChain) filterChain)).isInstanceOf(InvalidRequestFilter.class);
+        // unmatched paths are denied by default
+        assertThat(getNextFilter((SimpleFilterChain) filterChain)).isInstanceOf(NoAccessFilter.class);
         assertThat(getNextFilter((SimpleFilterChain) filterChain)).isNull();
 
         verify(servletContext, request);

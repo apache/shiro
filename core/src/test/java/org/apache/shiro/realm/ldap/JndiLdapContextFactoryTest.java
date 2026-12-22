@@ -20,6 +20,8 @@ package org.apache.shiro.realm.ldap;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.naming.AuthenticationException;
 import javax.naming.Context;
@@ -212,6 +214,15 @@ public class JndiLdapContextFactoryTest {
             factory.setUrl("ldap://localhost:389");
             factory.getLdapContext("jcoder", new byte[0]);
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SIMPLE", "Simple"})
+    void testEmptyCredentialsWithMixedCaseSimpleMechanism(String mechanism) {
+        factory.setUrl("ldap://localhost:389");
+        factory.setAuthenticationMechanism(mechanism);
+        assertThatExceptionOfType(AuthenticationException.class)
+                .isThrownBy(() -> factory.getLdapContext("jcoder", ""));
     }
 
     @Test
