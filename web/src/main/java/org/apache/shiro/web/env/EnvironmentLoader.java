@@ -238,19 +238,32 @@ public class EnvironmentLoader {
     }
 
     /**
-     * Return the WebEnvironment implementation class to use, based on the order of:
+     * Whether to look up a {@link WebEnvironment} through the {@code ServiceLoader}. Enabled by default.
+     * Subclasses that only work with the {@link #getDefaultWebEnvironmentClass(ServletContext) default}
+     * environment can disable it, so a service-loaded environment cannot silently replace it.
+     * An explicitly configured {@link #ENVIRONMENT_CLASS_PARAM} still wins either way.
+     *
+     * @param servletContext current servlet context
+     * @return {@code false} to skip the {@code ServiceLoader} lookup
+     */
+    protected boolean isServiceLoaderEnabled(ServletContext servletContext) {
+        return true;
+    }
+
+    /**
+     * Return the WebEnvironment to use, based on the order of:
      * <ul>
      *     <li>A custom WebEnvironment class
-     *              - specified in the {@code servletContext} {@link #ENVIRONMENT_ATTRIBUTE_KEY} property</li>
-     *     <li>{@code ServiceLoader.load(WebEnvironment.class)} -
-     *     (if more then one instance is found a {@link ConfigurationException} will be thrown</li>
+     *              - specified by the {@link #ENVIRONMENT_CLASS_PARAM} servlet context init parameter</li>
+     *     <li>{@code ServiceLoader.load(WebEnvironment.class)}, unless disabled via
+     *     {@link #isServiceLoaderEnabled(ServletContext)}</li>
      *     <li>A call to {@link #getDefaultWebEnvironmentClass(ServletContext)} (default: {@link IniWebEnvironment})</li>
      * </ul>
      *
      * @param servletContext current servlet context
-     * @param servletContext the {@code servletContext} to query the {@code ENVIRONMENT_ATTRIBUTE_KEY} property from
-     * @return the WebEnvironment implementation class to use
      * @return the {@code WebEnvironment} to be used
+     * @throws ConfigurationException if the {@link #ENVIRONMENT_CLASS_PARAM} class cannot be found,
+     *         or the {@code ServiceLoader} finds more than one instance
      * @see #ENVIRONMENT_CLASS_PARAM
      */
     protected WebEnvironment determineWebEnvironment(ServletContext servletContext) {
@@ -258,8 +271,8 @@ public class EnvironmentLoader {
         Class<? extends WebEnvironment> webEnvironmentClass = webEnvironmentClassFromServletContext(servletContext);
         WebEnvironment webEnvironment = null;
 
-        // try service loader next
-        if (webEnvironmentClass == null) {
+        // try service loader next, unless a subclass disabled it
+        if (webEnvironmentClass == null && isServiceLoaderEnabled(servletContext)) {
             webEnvironment = webEnvironmentFromServiceLoader();
         }
 
