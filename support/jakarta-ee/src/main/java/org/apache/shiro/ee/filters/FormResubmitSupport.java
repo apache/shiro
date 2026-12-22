@@ -88,12 +88,12 @@ public class FormResubmitSupport {
     static final String SESSION_EXPIRED_PARAMETER = "org.apache.shiro.sessionExpired";
     static final String REBUILD_EXPIRED_VIEW = "org.apache.shiro.rebuild-expired-view";
     static final String FORM_DATA_CACHE = "org.apache.shiro.form-data-cache";
+    static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
+    static final String ORIGIN = "Origin";
     // encoded view state
     private static final String FACES_VIEW_STATE = "jakarta.faces.ViewState";
     private static final String FACES_PARTIAL_PREFIX = "jakarta.faces.partial.";
     private static final String FACES_BEHAVIOR_PREFIX = "jakarta.faces.behavior.";
-    private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
-    private static final String ORIGIN = "Origin";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
     private static final String UNLOAD_EVENT = "unload";
 
