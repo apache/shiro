@@ -99,4 +99,25 @@ public class IpAddressMatcherTests {
         assertThat(matcher.matches(ipv6Address)).isTrue();
         assertThat(matcher.matches("fe80::21f:5bff:fe33:bd69")).isFalse();
     }
+
+    @Test
+    void nullAndBlankConstructorArgumentsAreRejected() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(""));
+        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher("   "));
+        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher("/24"));
+    }
+
+    @Test
+    void nullAndBlankAddressesDoNotMatchLoopbackOrWildcard() {
+        IpAddressMatcher loopback = new IpAddressMatcher("127.0.0.1");
+        assertThat(loopback.matches(null)).isFalse();
+        assertThat(loopback.matches("")).isFalse();
+        assertThat(loopback.matches("   ")).isFalse();
+
+        IpAddressMatcher wildcard = new IpAddressMatcher("0.0.0.0/0");
+        assertThat(wildcard.matches(null)).isFalse();
+        assertThat(wildcard.matches("")).isFalse();
+        assertThat(wildcard.matches("   ")).isFalse();
+    }
 }

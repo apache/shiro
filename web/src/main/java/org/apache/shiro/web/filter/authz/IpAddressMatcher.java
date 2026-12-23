@@ -42,21 +42,31 @@ public final class IpAddressMatcher {
      *                  come.
      */
     public IpAddressMatcher(String ipAddress) {
+        if (ipAddress == null || ipAddress.trim().isEmpty()) {
+            throw new IllegalArgumentException("IP address cannot be null or empty");
+        }
         int i = ipAddress.indexOf('/');
-        if (i > 0) {
+        if (i >= 0) {
+            String addrPart = ipAddress.substring(0, i);
+            if (addrPart.trim().isEmpty()) {
+                throw new IllegalArgumentException("IP address cannot be empty");
+            }
             nMaskBits = Integer.parseInt(ipAddress.substring(i + 1));
-            ipAddress = ipAddress.substring(0, i);
+            ipAddress = addrPart;
         } else {
             nMaskBits = -1;
         }
         requiredAddress = parseAddress(ipAddress);
-        if (i > 0 && (nMaskBits < 0 || nMaskBits > requiredAddress.getAddress().length * Byte.SIZE)) {
+        if (i >= 0 && (nMaskBits < 0 || nMaskBits > requiredAddress.getAddress().length * Byte.SIZE)) {
             throw new IllegalArgumentException("Invalid mask length " + nMaskBits + " for IP address " + ipAddress);
         }
     }
 
     @SuppressWarnings("checkstyle:MagicNumber")
     public boolean matches(String address) {
+        if (address == null || address.trim().isEmpty()) {
+            return false;
+        }
         InetAddress remoteAddress = parseAddress(address);
 
         if (!requiredAddress.getClass().equals(remoteAddress.getClass())) {
