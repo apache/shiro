@@ -15,6 +15,8 @@
  */
 package org.apache.shiro.web.filter.authz;
 
+import org.apache.shiro.lang.util.StringUtils;
+
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
@@ -42,13 +44,13 @@ public final class IpAddressMatcher {
      *                  come.
      */
     public IpAddressMatcher(String ipAddress) {
-        if (ipAddress == null || ipAddress.trim().isEmpty()) {
+        if (!StringUtils.hasText(ipAddress)) {
             throw new IllegalArgumentException("IP address cannot be null or empty");
         }
         int i = ipAddress.indexOf('/');
         if (i >= 0) {
             String addrPart = ipAddress.substring(0, i);
-            if (addrPart.trim().isEmpty()) {
+            if (!StringUtils.hasText(addrPart)) {
                 throw new IllegalArgumentException("IP address cannot be empty");
             }
             nMaskBits = Integer.parseInt(ipAddress.substring(i + 1));
@@ -62,9 +64,8 @@ public final class IpAddressMatcher {
         }
     }
 
-    @SuppressWarnings("checkstyle:MagicNumber")
     public boolean matches(String address) {
-        if (address == null || address.trim().isEmpty()) {
+        if (!StringUtils.hasText(address)) {
             return false;
         }
         InetAddress remoteAddress = parseAddress(address);
@@ -79,7 +80,19 @@ public final class IpAddressMatcher {
 
         byte[] remAddr = remoteAddress.getAddress();
         byte[] reqAddr = requiredAddress.getAddress();
+        byte[] mask = createMask();
 
+        for (int i = 0; i < mask.length; i++) {
+            if ((remAddr[i] & mask[i]) != (reqAddr[i] & mask[i])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    @SuppressWarnings("checkstyle:MagicNumber")
+    private byte[] createMask() {
         int oddBits = nMaskBits % 8;
         int nMaskBytes = nMaskBits / 8 + (oddBits == 0 ? 0 : 1);
         byte[] mask = new byte[nMaskBytes];
@@ -92,13 +105,7 @@ public final class IpAddressMatcher {
             mask[mask.length - 1] = (byte) finalByte;
         }
 
-        for (int i = 0; i < mask.length; i++) {
-            if ((remAddr[i] & mask[i]) != (reqAddr[i] & mask[i])) {
-                return false;
-            }
-        }
-
-        return true;
+        return mask;
     }
 
     private InetAddress parseAddress(String address) {
