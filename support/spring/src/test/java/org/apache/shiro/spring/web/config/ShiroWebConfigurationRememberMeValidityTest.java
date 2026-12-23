@@ -23,6 +23,7 @@ import org.apache.shiro.spring.testconfig.EventBusTestConfiguration;
 import org.apache.shiro.spring.testconfig.RealmTestConfiguration;
 import org.apache.shiro.web.mgt.CookieRememberMeManager;
 import org.apache.shiro.web.servlet.Cookie;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
@@ -30,24 +31,39 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@TestPropertySource(properties = "shiro.rememberMeManager.validitySeconds=3600")
 @SpringJUnitConfig(classes = {EventBusTestConfiguration.class, RealmTestConfiguration.class, ShiroWebConfiguration.class})
-class ShiroWebConfigurationRememberMeValidityCustomTest {
+class ShiroWebConfigurationRememberMeValidityTest {
     private static final int CUSTOM_VALIDITY_SECONDS = 3600;
 
-    @Autowired
-    ShiroWebConfiguration shiroWebConfiguration;
+    @Nested
+    // An empty property value leaves this nullable setting unset.
+    @TestPropertySource(properties = "shiro.rememberMeManager.validitySeconds=")
+    class Unset {
+        @Autowired
+        ShiroWebConfiguration shiroWebConfiguration;
 
-    @Test
-    void shouldApplyRememberMeValidityIndependentlyOfCookieMaxAge() {
-        // given
-        // shiro.rememberMeManager.validitySeconds=3600
+        @Test
+        void shouldLeaveRememberMeValidityUnsetByDefault() {
+            assertThat(shiroWebConfiguration.rememberMeValiditySeconds).isNull();
+            CookieRememberMeManager manager =
+                    (CookieRememberMeManager) shiroWebConfiguration.rememberMeManager();
+            assertThat(manager.getRememberMeValiditySeconds()).isNull();
+        }
+    }
 
-        // then
-        assertThat(shiroWebConfiguration.rememberMeValiditySeconds).isEqualTo(CUSTOM_VALIDITY_SECONDS);
-        CookieRememberMeManager manager =
-                (CookieRememberMeManager) shiroWebConfiguration.rememberMeManager();
-        assertThat(manager.getRememberMeValiditySeconds()).isEqualTo(CUSTOM_VALIDITY_SECONDS);
-        assertThat(manager.getCookie().getMaxAge()).isEqualTo(Cookie.ONE_YEAR);
+    @Nested
+    @TestPropertySource(properties = "shiro.rememberMeManager.validitySeconds=3600")
+    class Custom {
+        @Autowired
+        ShiroWebConfiguration shiroWebConfiguration;
+
+        @Test
+        void shouldApplyRememberMeValidityIndependentlyOfCookieMaxAge() {
+            assertThat(shiroWebConfiguration.rememberMeValiditySeconds).isEqualTo(CUSTOM_VALIDITY_SECONDS);
+            CookieRememberMeManager manager =
+                    (CookieRememberMeManager) shiroWebConfiguration.rememberMeManager();
+            assertThat(manager.getRememberMeValiditySeconds()).isEqualTo(CUSTOM_VALIDITY_SECONDS);
+            assertThat(manager.getCookie().getMaxAge()).isEqualTo(Cookie.ONE_YEAR);
+        }
     }
 }
