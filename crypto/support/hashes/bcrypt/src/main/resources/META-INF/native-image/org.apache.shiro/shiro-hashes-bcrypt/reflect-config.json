@@ -1,0 +1,6 @@
+[
+  {
+    "name": "org.apache.shiro.crypto.support.hashes.bcrypt.BCryptProvider",
+    "allDeclaredConstructors": true
+  }
+]

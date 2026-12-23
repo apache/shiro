@@ -1,0 +1,11 @@
+[
+  {
+    "name": "org.apache.shiro.cache.AbstractCacheManager",
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.cache.MemoryConstrainedCacheManager",
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true
+  }
+]

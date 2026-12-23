@@ -1,0 +1,83 @@
+[
+  {
+    "name": "boolean[]"
+  },
+  {
+    "name": "byte[]"
+  },
+  {
+    "name": "char[]"
+  },
+  {
+    "name": "double[]"
+  },
+  {
+    "name": "float[]"
+  },
+  {
+    "name": "int[]"
+  },
+  {
+    "name": "long[]"
+  },
+  {
+    "name": "short[]"
+  },
+  {
+    "name": "java.io.File[]"
+  },
+  {
+    "name": "java.lang.Boolean[]"
+  },
+  {
+    "name": "java.lang.Byte[]"
+  },
+  {
+    "name": "java.lang.Character[]"
+  },
+  {
+    "name": "java.lang.Class[]"
+  },
+  {
+    "name": "java.lang.Double[]"
+  },
+  {
+    "name": "java.lang.Float[]"
+  },
+  {
+    "name": "java.lang.Integer[]"
+  },
+  {
+    "name": "java.lang.Long[]"
+  },
+  {
+    "name": "java.lang.Short[]"
+  },
+  {
+    "name": "java.lang.String[]"
+  },
+  {
+    "name": "java.math.BigDecimal[]"
+  },
+  {
+    "name": "java.math.BigInteger[]"
+  },
+  {
+    "name": "java.net.URL[]"
+  },
+  {
+    "name": "java.sql.Date[]"
+  },
+  {
+    "name": "java.sql.Time[]"
+  },
+  {
+    "name": "java.sql.Timestamp[]"
+  },
+  {
+    "name": "java.util.Calendar[]"
+  },
+  {
+    "name": "java.util.Date[]"
+  }
+]

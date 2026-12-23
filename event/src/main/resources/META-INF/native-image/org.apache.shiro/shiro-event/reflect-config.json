@@ -1,0 +1,12 @@
+[
+  {
+    "name": "org.apache.shiro.event.support.AnnotationEventListenerResolver",
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.event.support.DefaultEventBus",
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true
+  }
+]

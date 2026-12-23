@@ -1,0 +1,24 @@
+[
+  {
+    "name": "org.apache.shiro.crypto.cipher.AbstractSymmetricCipherService",
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.crypto.cipher.AesCipherService",
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.crypto.cipher.BlowfishCipherService",
+    "allDeclaredConstructors": true,
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.crypto.cipher.DefaultBlockCipherService",
+    "allPublicMethods": true
+  },
+  {
+    "name": "org.apache.shiro.crypto.cipher.JcaCipherService",
+    "allPublicMethods": true
+  }
+]
