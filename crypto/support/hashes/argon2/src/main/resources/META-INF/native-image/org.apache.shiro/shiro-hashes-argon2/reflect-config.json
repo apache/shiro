@@ -1,6 +1,0 @@
-[
-  {
-    "name": "org.apache.shiro.crypto.support.hashes.argon2.Argon2HashProvider",
-    "allDeclaredConstructors": true
-  }
-]
