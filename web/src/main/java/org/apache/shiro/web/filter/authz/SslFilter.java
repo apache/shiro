@@ -108,8 +108,11 @@ public class SslFilter extends PortFilter {
     }
 
     /**
-     * If HTTP Strict Transport Security (HSTS) is enabled the HTTP header
-     * will be written, otherwise this method does nothing.
+     * If HTTP Strict Transport Security (HSTS) is enabled and the request is secure,
+     * the HTTP header will be written; otherwise this method does nothing.
+     * <p>
+     * Per RFC 6797 Section 7.2, the {@code Strict-Transport-Security} header must not be
+     * included in HTTP responses conveyed over non-secure transport.
      *
      * @param request  the incoming {@code ServletRequest}
      * @param response the outgoing {@code ServletResponse}
@@ -117,7 +120,7 @@ public class SslFilter extends PortFilter {
     @SuppressWarnings("checkstyle:MagicNumber")
     @Override
     protected void postHandle(ServletRequest request, ServletResponse response) {
-        if (hsts.isEnabled()) {
+        if (hsts != null && hsts.isEnabled() && request.isSecure()) {
             StringBuilder directives = new StringBuilder(64)
                     .append("max-age=").append(hsts.getMaxAge());
 
