@@ -46,6 +46,8 @@ class CommonsInterpolatorTest {
             \${os.name}
             \${foobar}
             \${const:org.apache.shiro.config.ogdl.CommonsInterpolatorTest.TEST_ME}
+            \${}
+            \${:-fallback}
             Some other text
         """
 
@@ -53,6 +55,8 @@ class CommonsInterpolatorTest {
             ${System.getProperty("os.name")}
             \${foobar}
             success
+            \${}
+            fallback
             Some other text
         """.toString()
 

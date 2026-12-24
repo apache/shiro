@@ -18,13 +18,13 @@
  */
 package org.apache.shiro.util;
 
-import org.apache.commons.beanutils.BeanUtils;
-import org.apache.commons.configuration2.BaseConfiguration;
+import org.apache.commons.beanutils2.BeanUtils;
+import org.apache.commons.text.StringSubstitutor;
 
 /**
  * This class only exists to satisfy the OSGi plugin
  */
 class OsgiDependencies {
     BeanUtils bu;
-    BaseConfiguration bc;
+    StringSubstitutor ss;
 }

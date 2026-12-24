@@ -18,13 +18,16 @@
  */
 package org.apache.shiro.config.ogdl;
 
-import org.apache.commons.configuration2.interpol.ConfigurationInterpolator;
-import org.apache.commons.configuration2.interpol.ConstantLookup;
-import org.apache.commons.configuration2.interpol.DefaultLookups;
+import org.apache.commons.text.StringSubstitutor;
+import org.apache.commons.text.lookup.StringLookup;
+import org.apache.commons.text.lookup.StringLookupFactory;
+
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
- * Commons-Config interpolation wrapper. This implementation uses a {@link ConfigurationInterpolator} with the default
- * lookup: <code>sys</code> (system properties), <code>env</code> (environment variables>, and <code>const</code> (constants).
+ * Commons-Text interpolation wrapper. This implementation uses a {@link StringSubstitutor} with the following
+ * lookups: <code>sys</code> (system properties), <code>env</code> (environment variables>, and <code>const</code> (constants).
  *
  * <table>
  *     <tr>
@@ -49,27 +52,28 @@ import org.apache.commons.configuration2.interpol.DefaultLookups;
  *     </tr>
  * </table>
  *
- * @see ConfigurationInterpolator
+ * @see StringSubstitutor
  * @since 1.4
  */
 public class CommonsInterpolator implements Interpolator {
+    private static final String CONST_PREFIX = "const:";
 
-    private final ConfigurationInterpolator interpolator;
+    private final StringSubstitutor substitutor;
 
     public CommonsInterpolator() {
-        this.interpolator = new ConfigurationInterpolator();
-
-        interpolator.registerLookup("const", new ConstantLookup());
-        interpolator.addDefaultLookup(DefaultLookups.SYSTEM_PROPERTIES.getLookup());
-        interpolator.addDefaultLookup(DefaultLookups.ENVIRONMENT.getLookup());
+        // only the lookups below are enabled, never use StringSubstitutor.createInterpolator() here
+        substitutor = new StringSubstitutor(key -> Stream.<StringLookup>of(
+                        name -> name.startsWith(CONST_PREFIX)
+                                ? StringLookupFactory.INSTANCE.constantStringLookup()
+                                .apply(name.substring(CONST_PREFIX.length())) : null,
+                        StringLookupFactory.INSTANCE.systemPropertyStringLookup(),
+                        StringLookupFactory.INSTANCE.environmentVariableStringLookup())
+                .map(lookup -> lookup.apply(key)).filter(Objects::nonNull).findFirst().orElse(null));
+        substitutor.setEnableSubstitutionInVariables(true);
     }
 
     @Override
     public String interpolate(String value) {
-        return (String) interpolator.interpolate(value);
-    }
-
-    public ConfigurationInterpolator getConfigurationInterpolator() {
-        return interpolator;
+        return substitutor.replace(value);
     }
 }

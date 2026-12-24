@@ -52,6 +52,24 @@
       "condition": {
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
+      "type": "java.awt.Color[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.awt.Dimension[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.awt.Point[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
       "type": "java.io.File[]"
     },
     {
@@ -83,6 +101,12 @@
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
       "type": "java.lang.Double[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Enum[]"
     },
     {
       "condition": {
@@ -130,7 +154,25 @@
       "condition": {
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
+      "type": "java.net.InetAddress[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.net.URI[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
       "type": "java.net.URL[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.nio.file.Path[]"
     },
     {
       "condition": {
@@ -154,6 +196,84 @@
       "condition": {
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
+      "type": "java.time.Duration[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.LocalDateTime[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.LocalDate[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.LocalTime[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.MonthDay[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.OffsetDateTime[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.OffsetTime[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.Period[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.YearMonth[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.Year[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.ZoneId[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.ZoneOffset[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.time.ZonedDateTime[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
       "type": "java.util.Calendar[]"
     },
     {
@@ -161,6 +281,30 @@
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
       "type": "java.util.Date[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.util.Locale[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.util.UUID[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.util.regex.Pattern[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "org.apache.commons.text.StringSubstitutor"
     }
   ]
 }
