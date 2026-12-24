@@ -115,9 +115,6 @@ public class IpFilter extends AuthorizationFilter {
     @Override
     protected boolean isAccessAllowed(ServletRequest request, ServletResponse response, Object mappedValue) throws Exception {
         String remoteIp = getHostFromRequest(request);
-        if (!StringUtils.hasText(remoteIp)) {
-            return false;
-        }
         for (IpAddressMatcher matcher : deniedIpMatchers) {
             if (matcher.matches(remoteIp)) {
                 return false;

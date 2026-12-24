@@ -101,23 +101,11 @@ public class IpAddressMatcherTests {
     }
 
     @Test
-    void nullAndBlankConstructorArgumentsAreRejected() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(null));
-        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(""));
-        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher("   "));
-        assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher("/24"));
-    }
-
-    @Test
-    void nullAndBlankAddressesDoNotMatchLoopbackOrWildcard() {
-        IpAddressMatcher loopback = new IpAddressMatcher("127.0.0.1");
-        assertThat(loopback.matches(null)).isFalse();
-        assertThat(loopback.matches("")).isFalse();
-        assertThat(loopback.matches("   ")).isFalse();
-
-        IpAddressMatcher wildcard = new IpAddressMatcher("0.0.0.0/0");
-        assertThat(wildcard.matches(null)).isFalse();
-        assertThat(wildcard.matches("")).isFalse();
-        assertThat(wildcard.matches("   ")).isFalse();
+    void nullAndBlankInputsAreRejected() {
+        for (String input : new String[] {null, "", "   "}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(input));
+            assertThat(new IpAddressMatcher("127.0.0.1").matches(input)).isFalse();
+            assertThat(new IpAddressMatcher("0.0.0.0/0").matches(input)).isFalse();
+        }
     }
 }

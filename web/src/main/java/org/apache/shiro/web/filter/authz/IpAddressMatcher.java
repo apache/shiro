@@ -48,18 +48,14 @@ public final class IpAddressMatcher {
             throw new IllegalArgumentException("IP address cannot be null or empty");
         }
         int i = ipAddress.indexOf('/');
-        if (i >= 0) {
-            String addrPart = ipAddress.substring(0, i);
-            if (!StringUtils.hasText(addrPart)) {
-                throw new IllegalArgumentException("IP address cannot be empty");
-            }
+        if (i > 0) {
             nMaskBits = Integer.parseInt(ipAddress.substring(i + 1));
-            ipAddress = addrPart;
+            ipAddress = ipAddress.substring(0, i);
         } else {
             nMaskBits = -1;
         }
         requiredAddress = parseAddress(ipAddress);
-        if (i >= 0 && (nMaskBits < 0 || nMaskBits > requiredAddress.getAddress().length * Byte.SIZE)) {
+        if (i > 0 && (nMaskBits < 0 || nMaskBits > requiredAddress.getAddress().length * Byte.SIZE)) {
             throw new IllegalArgumentException("Invalid mask length " + nMaskBits + " for IP address " + ipAddress);
         }
     }
