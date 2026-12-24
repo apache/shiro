@@ -299,6 +299,12 @@
         "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
       },
       "type": "java.util.regex.Pattern[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "org.apache.commons.text.StringSubstitutor"
     }
   ]
 }
