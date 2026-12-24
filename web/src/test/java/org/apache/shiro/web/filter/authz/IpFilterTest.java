@@ -102,4 +102,26 @@ public class IpFilterTest {
         assertThat(filter.isAccessAllowed(request, null, null)).isFalse();
         verify(request);
     }
+
+    @Test
+    void clearingAuthorizedAndDeniedIpsResetsMatchers() throws Exception {
+        IpFilter filter = new IpFilter();
+        HttpServletRequest request = createNiceMock(HttpServletRequest.class);
+        expect(request.getRemoteAddr()).andReturn("192.168.1.10").anyTimes();
+        replay(request);
+
+        filter.setAuthorizedIps("192.168.1.0/24");
+        assertThat(filter.isAccessAllowed(request, null, null)).isTrue();
+
+        filter.setAuthorizedIps("");
+        assertThat(filter.isAccessAllowed(request, null, null)).isFalse();
+
+        filter.setAuthorizedIps("192.168.1.0/24");
+        filter.setDeniedIps("192.168.1.10");
+        assertThat(filter.isAccessAllowed(request, null, null)).isFalse();
+
+        filter.setDeniedIps(null);
+        assertThat(filter.isAccessAllowed(request, null, null)).isTrue();
+        verify(request);
+    }
 }
