@@ -1,6 +1,16 @@
 {
   "reflection": [
     {
+      "type": "org.apache.shiro.web.config.IniFilterChainResolverFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.config.ShiroFilterConfiguration",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
       "type": "org.apache.shiro.web.env.DefaultWebEnvironment",
       "allDeclaredConstructors": true,
       "allPublicMethods": true

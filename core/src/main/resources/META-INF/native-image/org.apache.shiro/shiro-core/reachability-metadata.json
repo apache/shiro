@@ -284,7 +284,39 @@
       "serializable": true
     },
     {
+      "type": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity"
+      },
+      "type": "java.time.Instant",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity"
+      },
+      "type": "java.time.Ser",
+      "serializable": true
+    },
+    {
       "type": "org.apache.shiro.subject.ImmutablePrincipalCollection",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.lang.String",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.CollSer",
       "serializable": true
     },
     {
@@ -321,6 +353,46 @@
       },
       "type": "java.util.Collections$UnmodifiableSet",
       "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.HashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.HashSet",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.ImmutableCollections$Set12",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashSet",
+      "serializable": true
+    }
+  ],
+  "resources": [
+    {
+      "glob": "shiro.ini"
     }
   ]
 }
