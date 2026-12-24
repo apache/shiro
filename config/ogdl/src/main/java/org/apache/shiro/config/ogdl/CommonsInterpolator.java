@@ -19,9 +19,11 @@
 package org.apache.shiro.config.ogdl;
 
 import org.apache.commons.text.StringSubstitutor;
+import org.apache.commons.text.lookup.StringLookup;
 import org.apache.commons.text.lookup.StringLookupFactory;
 
-import java.util.Optional;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Commons-Text interpolation wrapper. This implementation uses a {@link StringSubstitutor} with the following
@@ -60,9 +62,13 @@ public class CommonsInterpolator implements Interpolator {
 
     public CommonsInterpolator() {
         // only the lookups below are enabled, never use StringSubstitutor.createInterpolator() here
-        substitutor = new StringSubstitutor(key -> key.startsWith(CONST_PREFIX)
-                ? StringLookupFactory.INSTANCE.constantStringLookup().apply(key.substring(CONST_PREFIX.length()))
-                : Optional.ofNullable(System.getProperty(key)).orElseGet(() -> System.getenv(key)));
+        substitutor = new StringSubstitutor(key -> Stream.<StringLookup>of(
+                        name -> name.startsWith(CONST_PREFIX)
+                                ? StringLookupFactory.INSTANCE.constantStringLookup()
+                                .apply(name.substring(CONST_PREFIX.length())) : null,
+                        StringLookupFactory.INSTANCE.systemPropertyStringLookup(),
+                        StringLookupFactory.INSTANCE.environmentVariableStringLookup())
+                .map(lookup -> lookup.apply(key)).filter(Objects::nonNull).findFirst().orElse(null));
         substitutor.setEnableSubstitutionInVariables(true);
     }
 
