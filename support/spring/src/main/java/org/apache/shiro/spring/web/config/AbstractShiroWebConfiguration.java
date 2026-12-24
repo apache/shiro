@@ -93,6 +93,9 @@ public class AbstractShiroWebConfiguration extends AbstractShiroConfiguration {
             + " T(org.apache.shiro.web.servlet.Cookie.SameSiteOptions).LAX }")
     protected Cookie.SameSiteOptions rememberMeSameSite;
 
+    @Value("#{ @environment['shiro.rememberMeManager.validitySeconds'] ?: null }")
+    protected Integer rememberMeValiditySeconds;
+
 
     protected SessionManager nativeSessionManager() {
         DefaultWebSessionManager webSessionManager = new DefaultWebSessionManager();
@@ -156,6 +159,7 @@ public class AbstractShiroWebConfiguration extends AbstractShiroConfiguration {
     protected RememberMeManager rememberMeManager() {
         CookieRememberMeManager cookieRememberMeManager = new CookieRememberMeManager();
         cookieRememberMeManager.setCookie(rememberMeCookieTemplate());
+        cookieRememberMeManager.setRememberMeValiditySeconds(rememberMeValiditySeconds);
         return cookieRememberMeManager;
     }
 

@@ -23,7 +23,9 @@ import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.lang.codec.Base64;
 import org.apache.shiro.crypto.CryptoException;
+import org.apache.shiro.mgt.AbstractRememberMeManager.RememberedIdentity;
 import org.apache.shiro.subject.PrincipalCollection;
+import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.web.servlet.ShiroHttpServletRequest;
 import org.apache.shiro.web.servlet.SimpleCookie;
 import org.apache.shiro.web.subject.WebSubject;
@@ -39,6 +41,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.apache.shiro.web.servlet.Cookie.ONE_YEAR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
 import static org.easymock.EasyMock.createMock;
@@ -69,6 +72,10 @@ class CookieRememberMeManagerTest {
             + "l6GwlUsHy3KtKigdepfE5WCUmXk6aBBQOSS7cMMmHjDJnOf+dgtkvSbxCZySAXCQi4ONgSrX8wBFuGCTEdKUDUogAAJ5HpZ0Fs"
             + "BdaUE3NYaeo5ptXbzFfCFUosqu0";
     private static final String CIPHER_KEY = "kPH+bIxk5D2deZiIxcaaaA==";
+    private static final int POSITIVE_COOKIE_MAX_AGE_SECONDS = 30;
+    private static final int CONFIGURED_VALIDITY_SECONDS = 60;
+    private static final int INVALID_VALIDITY_SECONDS = -2;
+    private static final long LONG_AFTER_EXPIRATION_SECONDS = 10L * ONE_YEAR;
 
     @Test
     void onSuccessfulLogin() {
@@ -211,6 +218,115 @@ class CookieRememberMeManagerTest {
         verify(mockRequest);
 
         assertThat(collection).isNull();
+    }
+
+    @Test
+    void shouldUseOneYearValidityForSessionCookieWhenNotConfigured() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<Instant> clock = new AtomicReference<>();
+        CookieRememberMeManager mgr = managerWithClock(clock, -1, null);
+        RememberedIdentity identity = rememberedAt(creationTime);
+        int oneYear = ONE_YEAR;
+
+        clock.set(creationTime.plusSeconds(oneYear));
+        assertThat(mgr.checkExpiration(identity)).isSameAs(identity.principals());
+
+        clock.set(creationTime.plusSeconds(oneYear + 1));
+        assertThat(mgr.checkExpiration(identity)).isNull();
+    }
+
+    @Test
+    void shouldKeepFollowingPositiveCookieMaxAgeWhenValidityIsNotConfigured() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<Instant> clock = new AtomicReference<>();
+        CookieRememberMeManager mgr = managerWithClock(clock, POSITIVE_COOKIE_MAX_AGE_SECONDS, null);
+        RememberedIdentity identity = rememberedAt(creationTime);
+
+        clock.set(creationTime.plusSeconds(POSITIVE_COOKIE_MAX_AGE_SECONDS));
+        assertThat(mgr.checkExpiration(identity)).isSameAs(identity.principals());
+
+        clock.set(creationTime.plusSeconds(POSITIVE_COOKIE_MAX_AGE_SECONDS + 1));
+        assertThat(mgr.checkExpiration(identity)).isNull();
+    }
+
+    @Test
+    void shouldUseConfiguredValidityIndependentlyOfCookieMaxAge() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        RememberedIdentity identity = rememberedAt(creationTime);
+        AtomicReference<Instant> clock = new AtomicReference<>();
+
+        CookieRememberMeManager mgr = managerWithClock(clock, ONE_YEAR, CONFIGURED_VALIDITY_SECONDS);
+        clock.set(creationTime.plusSeconds(CONFIGURED_VALIDITY_SECONDS / 2));
+        assertThat(mgr.checkExpiration(identity)).isSameAs(identity.principals());
+        clock.set(creationTime.plusSeconds(CONFIGURED_VALIDITY_SECONDS + 1));
+        assertThat(mgr.checkExpiration(identity)).isNull();
+    }
+
+    @Test
+    void shouldDisableServerSideExpirationWhenValidityIsMinusOne() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<Instant> clock = new AtomicReference<>();
+        CookieRememberMeManager mgr = managerWithClock(clock, 5, -1);
+        RememberedIdentity identity = rememberedAt(creationTime);
+
+        clock.set(creationTime.plusSeconds(LONG_AFTER_EXPIRATION_SECONDS));
+        assertThat(mgr.checkExpiration(identity)).isSameAs(identity.principals());
+    }
+
+    @Test
+    void shouldExpireImmediatelyWhenConfiguredValidityIsZero() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<Instant> clock = new AtomicReference<>();
+        CookieRememberMeManager mgr = managerWithClock(clock, ONE_YEAR, 0);
+        RememberedIdentity identity = rememberedAt(creationTime);
+
+        clock.set(creationTime);
+        assertThat(mgr.checkExpiration(identity)).isNull();
+
+        clock.set(creationTime.plusSeconds(1));
+        assertThat(mgr.checkExpiration(identity)).isNull();
+    }
+
+    @Test
+    void shouldRejectValidityBelowMinusOne() {
+        CookieRememberMeManager mgr = new CookieRememberMeManager();
+        mgr.setRememberMeValiditySeconds(CONFIGURED_VALIDITY_SECONDS);
+
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> mgr.setRememberMeValiditySeconds(INVALID_VALIDITY_SECONDS));
+        assertThat(mgr.getRememberMeValiditySeconds()).isEqualTo(CONFIGURED_VALIDITY_SECONDS);
+    }
+
+    @Test
+    void shouldRestoreDefaultBehaviorWhenValidityIsResetToNull() {
+        Instant creationTime = Instant.parse("2026-01-01T00:00:00Z");
+        AtomicReference<Instant> clock = new AtomicReference<>();
+        CookieRememberMeManager mgr = managerWithClock(clock, POSITIVE_COOKIE_MAX_AGE_SECONDS, 5);
+        RememberedIdentity identity = rememberedAt(creationTime);
+
+        clock.set(creationTime.plusSeconds(POSITIVE_COOKIE_MAX_AGE_SECONDS / 3));
+        assertThat(mgr.checkExpiration(identity)).isNull();
+
+        mgr.setRememberMeValiditySeconds(null);
+        assertThat(mgr.getRememberMeValiditySeconds()).isNull();
+        assertThat(mgr.checkExpiration(identity)).isSameAs(identity.principals());
+    }
+
+    private static CookieRememberMeManager managerWithClock(
+            AtomicReference<Instant> clock, int cookieMaxAge, Integer validitySeconds) {
+        CookieRememberMeManager mgr = new CookieRememberMeManager() {
+            @Override
+            protected Instant now() {
+                return clock.get();
+            }
+        };
+        mgr.getCookie().setMaxAge(cookieMaxAge);
+        mgr.setRememberMeValiditySeconds(validitySeconds);
+        return mgr;
+    }
+
+    private static RememberedIdentity rememberedAt(Instant creationTime) {
+        return new RememberedIdentity(new SimplePrincipalCollection("user", "test"), creationTime);
     }
 
     @Test

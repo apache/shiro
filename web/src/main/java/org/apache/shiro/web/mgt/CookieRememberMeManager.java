@@ -83,6 +83,13 @@ public class CookieRememberMeManager extends AbstractRememberMeManager {
     private Cookie cookie;
 
     /**
+     * Server-side validity of a remembered identity, in seconds, independent of the cookie's maxAge.
+     * {@code null} means not configured: a non-negative cookie maxAge continues to govern server-side
+     * validity, and a negative (session cookie) maxAge defaults to {@link Cookie#ONE_YEAR}.
+     */
+    private Integer rememberMeValiditySeconds;
+
+    /**
      * Constructs a new {@code CookieRememberMeManager} with a default {@code rememberMe} cookie template.
      */
     public CookieRememberMeManager() {
@@ -127,6 +134,37 @@ public class CookieRememberMeManager extends AbstractRememberMeManager {
     @SuppressWarnings({"UnusedDeclaration"})
     public void setCookie(Cookie cookie) {
         this.cookie = cookie;
+    }
+
+    /**
+     * Returns the configured server-side validity of a remembered identity, in seconds, or {@code null} if it
+     * was not configured explicitly.
+     * <p>
+     * When configured, this value takes precedence over the cookie's {@link Cookie#getMaxAge() maxAge}.
+     * When not configured, a non-negative cookie maxAge governs server-side validity (the historical behavior;
+     * zero expires immediately), while a negative (session cookie) maxAge uses {@link Cookie#ONE_YEAR}.
+     *
+     * @return the configured server-side validity in seconds, or {@code null} if not configured
+     */
+    public Integer getRememberMeValiditySeconds() {
+        return rememberMeValiditySeconds;
+    }
+
+    /**
+     * Sets how many seconds after creation a remembered identity remains valid on the server side, independently
+     * of the browser cookie's {@link Cookie#getMaxAge() maxAge}.
+     * A non-negative value is enforced as {@code creationTime + rememberMeValiditySeconds}; {@code 0} expires
+     * immediately. A value of {@code -1} disables server-side expiration checks; smaller values are rejected.
+     * Setting {@code null} restores the default behavior described in {@link #getRememberMeValiditySeconds()}.
+     *
+     * @param rememberMeValiditySeconds the server-side validity in seconds, or {@code null} to restore the default
+     * @throws IllegalArgumentException if {@code rememberMeValiditySeconds} is less than {@code -1}
+     */
+    public void setRememberMeValiditySeconds(Integer rememberMeValiditySeconds) {
+        if (rememberMeValiditySeconds != null && rememberMeValiditySeconds < -1) {
+            throw new IllegalArgumentException("rememberMeValiditySeconds must be >= 0, or -1 to disable expiration");
+        }
+        this.rememberMeValiditySeconds = rememberMeValiditySeconds;
     }
 
     /**
@@ -250,19 +288,28 @@ public class CookieRememberMeManager extends AbstractRememberMeManager {
 
     @Override
     protected PrincipalCollection checkExpiration(RememberedIdentity identity) {
-        int maxAge = getCookie().getMaxAge();
+        Integer configuredValidity = getRememberMeValiditySeconds();
+        int validitySeconds;
+        if (configuredValidity != null) {
+            validitySeconds = configuredValidity;
+        } else {
+            int maxAge = getCookie().getMaxAge();
+            validitySeconds = maxAge >= 0 ? maxAge : Cookie.ONE_YEAR;
+        }
 
-        // Negative maxAge means no explicit persistence lifetime is configured
-        // (e.g. session cookie semantics), so nothing to enforce here.
-        if (maxAge < 0) {
+        // -1 explicitly disables server-side expiration checks.
+        if (validitySeconds < 0) {
             return identity.principals();
         }
 
-        Instant expiresAt = identity.creationTime().plusSeconds(maxAge);
+        if (validitySeconds == 0) {
+            return null;
+        }
+
+        Instant expiresAt = identity.creationTime().plusSeconds(validitySeconds);
         if (now().isAfter(expiresAt)) {
             if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug("Remembered identity expired at [{}] based on cookie maxAge [{}] seconds.",
-                        expiresAt, maxAge);
+                LOGGER.debug("Remembered identity expired at [{}] after [{}] seconds.", expiresAt, validitySeconds);
             }
             return null;
         }
