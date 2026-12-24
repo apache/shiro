@@ -120,7 +120,7 @@ public class SslFilter extends PortFilter {
     @SuppressWarnings("checkstyle:MagicNumber")
     @Override
     protected void postHandle(ServletRequest request, ServletResponse response) {
-        if (hsts != null && hsts.isEnabled() && request.isSecure()) {
+        if (hsts.isEnabled() && request.isSecure()) {
             StringBuilder directives = new StringBuilder(64)
                     .append("max-age=").append(hsts.getMaxAge());
 
