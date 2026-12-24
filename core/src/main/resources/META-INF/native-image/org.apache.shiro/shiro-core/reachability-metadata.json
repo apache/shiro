@@ -1,0 +1,398 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.authc.credential.AllowAllCredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.DefaultPasswordService",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.HashedCredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.PasswordMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.Sha256CredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.Sha384CredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.Sha512CredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.credential.SimpleCredentialsMatcher",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.pam.AllSuccessfulStrategy",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.pam.AtLeastOneSuccessfulStrategy",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.pam.FirstSuccessfulStrategy",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authc.pam.ModularRealmAuthenticator",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authz.ModularRealmAuthorizer",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.authz.permission.WildcardPermissionResolver",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.mgt.DefaultSecurityManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.mgt.DefaultSessionStorageEvaluator",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.mgt.DefaultSubjectDAO",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.mgt.DefaultSubjectFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.SimpleAccountRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.activedirectory.ActiveDirectoryRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.jdbc.JdbcRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.jndi.JndiRealmFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.ldap.DefaultLdapRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.ldap.JndiLdapContextFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.ldap.JndiLdapRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.text.IniRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.text.PropertiesRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.realm.text.TextConfigurationRealm",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.DefaultSessionManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.ExecutorServiceSessionValidationScheduler",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.SimpleSessionFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.eis.EnterpriseCacheSessionDAO",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.eis.JavaUuidSessionIdGenerator",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.eis.MemorySessionDAO",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.session.mgt.SimpleSession",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.lang.String",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.Date",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.ConcurrentHashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.ConcurrentHashMap$Segment",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.ConcurrentHashMap$Segment[]",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.locks.AbstractOwnableSynchronizer",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.locks.AbstractQueuedSynchronizer",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.locks.ReentrantLock",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.locks.ReentrantLock$NonfairSync",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.session.mgt.SimpleSession"
+      },
+      "type": "java.util.concurrent.locks.ReentrantLock$Sync",
+      "serializable": true
+    },
+    {
+      "type": "org.apache.shiro.subject.SimplePrincipalCollection",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.SimplePrincipalCollection"
+      },
+      "type": "java.lang.String",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.SimplePrincipalCollection"
+      },
+      "type": "java.util.HashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.SimplePrincipalCollection"
+      },
+      "type": "java.util.HashSet",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.SimplePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.SimplePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashSet",
+      "serializable": true
+    },
+    {
+      "type": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity"
+      },
+      "type": "java.time.Instant",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.mgt.AbstractRememberMeManager$RememberedIdentity"
+      },
+      "type": "java.time.Ser",
+      "serializable": true
+    },
+    {
+      "type": "org.apache.shiro.subject.ImmutablePrincipalCollection",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.lang.String",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.CollSer",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.Collections$EmptyMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.Collections$SingletonMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.Collections$UnmodifiableCollection",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.Collections$UnmodifiableMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.Collections$UnmodifiableSet",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.HashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.HashSet",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.ImmutableCollections$Set12",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashMap",
+      "serializable": true
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.subject.ImmutablePrincipalCollection"
+      },
+      "type": "java.util.LinkedHashSet",
+      "serializable": true
+    }
+  ],
+  "resources": [
+    {
+      "glob": "shiro.ini"
+    }
+  ]
+}

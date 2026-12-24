@@ -1,0 +1,166 @@
+{
+  "reflection": [
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "boolean[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "byte[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "char[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "double[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "float[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "int[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "long[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "short[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.io.File[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Boolean[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Byte[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Character[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Class[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Double[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Float[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Integer[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Long[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.Short[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.lang.String[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.math.BigDecimal[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.math.BigInteger[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.net.URL[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.sql.Date[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.sql.Time[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.sql.Timestamp[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.util.Calendar[]"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.ogdl.ReflectionBuilder"
+      },
+      "type": "java.util.Date[]"
+    }
+  ]
+}

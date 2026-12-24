@@ -1,0 +1,19 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.crypto.cipher.AesCipherService",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.cipher.BlowfishCipherService",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.cipher.DefaultBlockCipherService",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    }
+  ]
+}
