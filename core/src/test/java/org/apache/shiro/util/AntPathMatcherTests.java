@@ -128,6 +128,17 @@ class AntPathMatcherTests {
         assertThat(pathMatcher.match(null, null)).isFalse();
     }
 
+    @Test
+    void matchWithNullPattern() {
+        assertThat(pathMatcher.match(null, "/test")).isFalse();
+        assertThat(pathMatcher.match(null, "/")).isFalse();
+        assertThat(pathMatcher.match(null, "")).isFalse();
+        assertThat(pathMatcher.matches(null, "/test")).isFalse();
+        assertThat(pathMatcher.matchStart(null, "/test")).isFalse();
+        assertThat(pathMatcher.matchStart(null, "/")).isFalse();
+        assertThat(pathMatcher.matchStart(null, null)).isFalse();
+    }
+
     @SuppressWarnings("checkstyle:MethodLength")
     @Test
     void matchStart() {

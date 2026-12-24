@@ -130,7 +130,8 @@ public class AntPathMatcher implements PatternMatcher {
     @SuppressWarnings({"checkstyle:ReturnCount", "checkstyle:CyclomaticComplexity",
             "checkstyle:NPathComplexity", "checkstyle:MethodLength"})
     protected boolean doMatch(String pattern, String path, boolean fullMatch) {
-        if (path == null || path.startsWith(this.pathSeparator) != pattern.startsWith(this.pathSeparator)) {
+        if (pattern == null || path == null
+                || path.startsWith(this.pathSeparator) != pattern.startsWith(this.pathSeparator)) {
             return false;
         }
 
