@@ -24,8 +24,8 @@ import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.lang.codec.Base64;
 import org.apache.shiro.crypto.CryptoException;
 import org.apache.shiro.mgt.AbstractRememberMeManager.RememberedIdentity;
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
-import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.web.servlet.ShiroHttpServletRequest;
 import org.apache.shiro.web.servlet.SimpleCookie;
 import org.apache.shiro.web.subject.WebSubject;
@@ -326,7 +326,7 @@ class CookieRememberMeManagerTest {
     }
 
     private static RememberedIdentity rememberedAt(Instant creationTime) {
-        return new RememberedIdentity(new SimplePrincipalCollection("user", "test"), creationTime);
+        return new RememberedIdentity(ImmutablePrincipalCollection.ofSinglePrincipal("user", "test"), creationTime);
     }
 
     @Test
