@@ -1,0 +1,154 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.web.config.IniFilterChainResolverFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.config.ShiroFilterConfiguration",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.env.DefaultWebEnvironment",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.env.IniWebEnvironment",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.InvalidRequestFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.AnonymousFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.BasicHttpAuthenticationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.BearerHttpAuthenticationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.FormAuthenticationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.LogoutFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.NoAccessFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.PassThruAuthenticationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authc.UserFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.HostFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.HttpMethodPermissionFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.IpFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.PermissionsAuthorizationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.PortFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.RolesAuthorizationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.authz.SslFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.mgt.DefaultFilterChainManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.mgt.PathMatchingFilterChainResolver",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.filter.session.NoSessionCreationFilter",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.mgt.CookieRememberMeManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.mgt.DefaultWebSecurityManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.mgt.DefaultWebSessionStorageEvaluator",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.mgt.DefaultWebSubjectFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.servlet.SimpleCookie",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.session.mgt.DefaultWebSessionManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.web.session.mgt.ServletContainerSessionManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    }
+  ]
+}

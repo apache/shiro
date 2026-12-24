@@ -1,0 +1,14 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.event.support.AnnotationEventListenerResolver",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.event.support.DefaultEventBus",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    }
+  ]
+}

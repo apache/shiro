@@ -334,6 +334,11 @@ public class DefaultHashFormatFactory implements HashFormatFactory {
 
     protected final HashFormat newHashFormatInstance(Class<?> clazz) {
         assertHashFormatImpl(clazz);
+        for (ProvidedHashFormat provided : ProvidedHashFormat.values()) {
+            if (provided.getHashFormatClass().equals(clazz)) {
+                return provided.newInstance();
+            }
+        }
         return (HashFormat) ClassUtils.newInstance(clazz);
     }
 }
