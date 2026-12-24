@@ -291,6 +291,12 @@ public class SimpleCookie implements Cookie {
             throw new IllegalStateException("Cookie name cannot be null/empty.");
         }
 
+        validateHeaderComponent("Cookie name", name, true);
+        validateHeaderComponent("Cookie value", value, false);
+        validateHeaderComponent("Cookie comment", comment, false);
+        validateHeaderComponent("Cookie domain", domain, false);
+        validateHeaderComponent("Cookie path", path, false);
+
         StringBuilder sb = new StringBuilder(name).append(NAME_VALUE_DELIMITER);
 
         if (StringUtils.hasText(value)) {
@@ -308,6 +314,24 @@ public class SimpleCookie implements Cookie {
 
         return sb.toString();
 
+    }
+
+    private static void validateHeaderComponent(String fieldName, String fieldValue, boolean rejectNameDelimiters) {
+        if (fieldValue == null) {
+            return;
+        }
+        for (int i = 0; i < fieldValue.length(); i++) {
+            char c = fieldValue.charAt(i);
+            if (Character.isISOControl(c)) {
+                throw new IllegalArgumentException(fieldName + " contains invalid control character.");
+            }
+            if (c == ';') {
+                throw new IllegalArgumentException(fieldName + " cannot contain ';'.");
+            }
+            if (rejectNameDelimiters && (c == '=' || Character.isWhitespace(c))) {
+                throw new IllegalArgumentException(fieldName + " contains invalid delimiter or whitespace.");
+            }
+        }
     }
 
     private void appendComment(StringBuilder sb, String comment) {

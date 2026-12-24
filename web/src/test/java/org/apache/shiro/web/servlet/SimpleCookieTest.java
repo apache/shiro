@@ -33,6 +33,7 @@ import static org.easymock.EasyMock.replay;
 import static org.easymock.EasyMock.verify;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -161,6 +162,40 @@ public class SimpleCookieTest {
 
         this.cookie.setPath("/foo");
         assertNull(this.cookie.readValue(mockRequest, mockResponse));
+    }
+
+    @Test
+    public void testRejectsCrlfAndSemicolonInjectionInHeaderComponents() {
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("test", "val\r\nSet-Cookie: evil=1", null, null, "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("test", "val; Domain=evil.com", null, null, "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("test", "val", "comment\nX-Injected: true", null, "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("test", "val", null, "example.com; Secure", "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("test", "val", null, null, "/app\r\n",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("bad=name", "val", null, null, "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                this.cookie.buildHeaderValue("bad name", "val", null, null, "/",
+                        -1, SimpleCookie.DEFAULT_VERSION, false, true, null));
+    }
+
+    @Test
+    public void testAllowsBase64EncodedCookieValue() {
+        String base64Value = "dGVzdC1yZW1lbWJlci1tZQ==+a/b";
+        String header = this.cookie.buildHeaderValue("rememberMe", base64Value, null, null, "/",
+                -1, SimpleCookie.DEFAULT_VERSION, true, true, Cookie.SameSiteOptions.LAX);
+
+        assertTrue(header.startsWith("rememberMe=" + base64Value + "; Path=/; Secure; HttpOnly; SameSite=lax"));
     }
 
 }
