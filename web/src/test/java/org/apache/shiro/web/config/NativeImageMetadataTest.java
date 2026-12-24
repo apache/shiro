@@ -68,8 +68,7 @@ class NativeImageMetadataTest {
                 String resolvedName = typeName.endsWith("[]")
                         ? typeName.substring(0, typeName.length() - 2)
                         : typeName;
-                Class<?> clazz = Class.forName(resolvedName, false, getClass().getClassLoader());
-                assertThat(clazz).isNotNull();
+                Class.forName(resolvedName, false, getClass().getClassLoader());
             }
         }
     }
