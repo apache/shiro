@@ -30,8 +30,6 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.util.Locale;
-
 /**
  * Simple Filter that, upon receiving a request, will immediately log-out the currently executing
  * {@link #getSubject(jakarta.servlet.ServletRequest, jakarta.servlet.ServletResponse) subject}
@@ -81,7 +79,7 @@ public class LogoutFilter extends AdviceFilter {
         if (isPostOnlyLogout()) {
 
             // check if the current request's method is a POST, if not redirect
-            if (!WebUtils.toHttp(request).getMethod().toUpperCase(Locale.ROOT).equals("POST")) {
+            if (!"POST".equalsIgnoreCase(WebUtils.toHttp(request).getMethod())) {
                 return onLogoutRequestNotAPost(request, response);
             }
         }

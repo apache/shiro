@@ -18,9 +18,12 @@
  */
 package org.apache.shiro.web.filter.authz;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 
 public class HttpMethodPermissionFilterTest {
@@ -45,5 +48,19 @@ public class HttpMethodPermissionFilterTest {
         assertThat(filter.buildPermissions(permsBefore, filter.getHttpMethodAction("delete"))[0]).isEqualTo("foo:delete");
         assertThat(filter.buildPermissions(permsBefore, filter.getHttpMethodAction("options"))[0]).isEqualTo("foo:read");
         assertThat(filter.buildPermissions(permsBefore, filter.getHttpMethodAction("trace"))[0]).isEqualTo("foo:read");
+    }
+
+    @Test
+    void testNullHttpMethod() {
+        HttpMethodPermissionFilter filter = new HttpMethodPermissionFilter();
+        String[] permsBefore = {"foo", "bar"};
+
+        assertThat(filter.getHttpMethodAction((String) null)).isNull();
+        assertThat(filter.buildPermissions(permsBefore, filter.getHttpMethodAction((String) null)))
+                .containsExactly("foo", "bar");
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getMethod()).thenReturn(null);
+        assertThat(filter.getHttpMethodAction(request)).isNull();
     }
 }

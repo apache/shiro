@@ -114,4 +114,30 @@ class LogoutFilterTest {
 
         verify request, response, subject
     }
+
+    @Test
+    void testLogoutViaNullMethodWhenPostOnlyEnabled() {
+
+        def request = mock(HttpServletRequest)
+        def response = mock(HttpServletResponse)
+        def subject = mock(Subject)
+
+        // expect
+        expect(request.getMethod()).andReturn(null)
+        expect(response.setStatus(405))
+        expect(response.setHeader("Allow", "POST"))
+
+        replay request, response, subject
+
+        def filter = new LogoutFilter() {
+            @Override
+            protected Subject getSubject(ServletRequest servletRequest, ServletResponse servletResponse) {
+                return subject
+            }
+        };
+        filter.setPostOnlyLogout(true)
+        assertFalse(filter.preHandle(request, response))
+
+        verify request, response, subject
+    }
 }

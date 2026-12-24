@@ -188,6 +188,9 @@ public class HttpMethodPermissionFilter extends PermissionsAuthorizationFilter {
      * @return The string equivalent verb of the method.
      */
     protected String getHttpMethodAction(String method) {
+        if (method == null) {
+            return null;
+        }
         String lc = method.toLowerCase(Locale.ROOT);
         String resolved = getHttpMethodActions().get(lc);
         return resolved != null ? resolved : method;
