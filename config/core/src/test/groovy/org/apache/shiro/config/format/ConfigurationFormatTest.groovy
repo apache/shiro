@@ -74,8 +74,9 @@ class ConfigurationFormatTest {
 
         def tree = new TomlConfigurationFormat().parse(new StringReader(toml))
 
-        assertEquals(['securityManager.sessionManager.globalSessionTimeout', 'myRealm.class',
-                      'securityManager.realms', 'cache.class'], tree.main.keySet() as List)
+        def mainKeys = ['securityManager.sessionManager.globalSessionTimeout', 'myRealm.class',
+                'securityManager.realms', 'cache.class']
+        assertEquals(mainKeys, tree.main.keySet() as List)
         assertEquals(['john.doe': 'secret'], tree.users)
     }
 }
