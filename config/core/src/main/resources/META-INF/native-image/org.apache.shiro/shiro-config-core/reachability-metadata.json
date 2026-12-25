@@ -58,6 +58,12 @@
   "resources": [
     {
       "glob": "META-INF/services/org.apache.shiro.config.ConfigurationFormat"
+    },
+    {
+      "glob": "shiro.*"
+    },
+    {
+      "glob": "META-INF/shiro.*"
     }
   ]
 }

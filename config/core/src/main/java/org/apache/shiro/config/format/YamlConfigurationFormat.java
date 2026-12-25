@@ -20,7 +20,6 @@ package org.apache.shiro.config.format;
 
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.config.ConfigurationFormat;
-import org.apache.shiro.lang.util.ClassUtils;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 
@@ -54,7 +53,7 @@ public class YamlConfigurationFormat implements ConfigurationFormat {
 
     @Override
     public boolean available() {
-        return ClassUtils.isAvailable("org.snakeyaml.engine.v2.api.Load");
+        return ParserLibrary.available("org.snakeyaml.engine.v2.api.Load");
     }
 
     // keeps SnakeYAML types out of the outer class, which must load when the library is absent

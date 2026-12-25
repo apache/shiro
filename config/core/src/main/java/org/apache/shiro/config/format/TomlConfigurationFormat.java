@@ -21,7 +21,6 @@ package org.apache.shiro.config.format;
 import lombok.SneakyThrows;
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.config.ConfigurationFormat;
-import org.apache.shiro.lang.util.ClassUtils;
 import org.tomlj.Toml;
 import org.tomlj.TomlArray;
 import org.tomlj.TomlTable;
@@ -55,7 +54,7 @@ public class TomlConfigurationFormat implements ConfigurationFormat {
 
     @Override
     public boolean available() {
-        return ClassUtils.isAvailable("org.tomlj.Toml");
+        return ParserLibrary.available("org.tomlj.Toml");
     }
 
     // keeps tomlj types out of the outer class, which must load when the library is absent

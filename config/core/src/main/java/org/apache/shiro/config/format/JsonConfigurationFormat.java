@@ -19,12 +19,13 @@
 package org.apache.shiro.config.format;
 
 import jakarta.json.Json;
+import jakarta.json.JsonException;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
+import jakarta.json.spi.JsonProvider;
 import lombok.SneakyThrows;
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.config.ConfigurationFormat;
-import org.apache.shiro.lang.util.ClassUtils;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -73,7 +74,7 @@ public class JsonConfigurationFormat implements ConfigurationFormat {
 
     @Override
     public boolean available() {
-        return ClassUtils.isAvailable("jakarta.json.Json");
+        return ParserLibrary.available("jakarta.json.Json") && Parser.providerAvailable();
     }
 
     /**
@@ -93,15 +94,30 @@ public class JsonConfigurationFormat implements ConfigurationFormat {
 
         @Override
         String toJson(String text) {
-            return STRINGS_AND_COMMENTS.matcher(text).replaceAll("$1");
+            // the space keeps the tokens on either side of a comment apart
+            return STRINGS_AND_COMMENTS.matcher(text).replaceAll("$1 ");
         }
     }
 
     // keeps Jakarta JSON types out of the outer class, which must load when the library is absent
     private interface Parser {
+        // the API jar can be present with no implementation behind it
+        static boolean providerAvailable() {
+            try {
+                JsonProvider.provider();
+                return true;
+            } catch (JsonException e) {
+                return false;
+            }
+        }
+
         static Map<?, ?> parse(String text) {
-            try (var json = Json.createReader(new StringReader(text))) {
-                return (Map<?, ?>) toTree(json.readObject());
+            try (var json = Json.createParser(new StringReader(text))) {
+                json.next();
+                var root = (Map<?, ?>) toTree(json.getObject());
+                // fails on anything after the root object, which a JsonReader would silently ignore
+                json.hasNext();
+                return root;
             } catch (RuntimeException e) {
                 throw new ConfigurationException("Unable to parse JSON configuration.", e);
             }

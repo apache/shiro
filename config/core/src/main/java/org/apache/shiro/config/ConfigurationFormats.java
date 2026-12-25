@@ -19,6 +19,7 @@
 package org.apache.shiro.config;
 
 import lombok.NonNull;
+import org.apache.shiro.lang.io.ResourceUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -171,6 +172,9 @@ public interface ConfigurationFormats {
     }
 
     private static String extension(String resourcePath) {
+        if (resourcePath.startsWith(ResourceUtils.URL_PREFIX)) {
+            resourcePath = resourcePath.replaceFirst("[?#].*", "");
+        }
         String fileName = resourcePath.substring(Math.max(resourcePath.lastIndexOf('/'), resourcePath.lastIndexOf(':')) + 1);
         int dot = fileName.lastIndexOf('.');
         return dot < 0 ? "" : fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
