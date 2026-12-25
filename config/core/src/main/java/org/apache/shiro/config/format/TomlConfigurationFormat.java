@@ -27,12 +27,17 @@ import org.tomlj.TomlTable;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * Reads Shiro configuration written in TOML. Needs the optional tomlj library.
+ * <p/>
+ * Dotted keys keep the order they are written in, as in {@code shiro.ini}. That lets {@code [main]} declare an object
+ * between two settings of another one, and lets other sections use dotted keys such as {@code john.doe}.
  *
  * @since 3.1
  */
@@ -65,12 +70,19 @@ public class TomlConfigurationFormat implements ConfigurationFormat {
             if (result.hasErrors()) {
                 throw new ConfigurationException("Unable to parse TOML configuration: " + result.errors());
             }
-            return toMap(result);
+            var sections = new LinkedHashMap<String, Object>();
+            result.toMap().forEach((name, value) -> sections.put(name, toTree(value)));
+            return sections;
         }
 
+        // tomlj groups dotted keys by table, which would move a $reference in [main] ahead of its declaration.
+        // So a table becomes a flat map of dotted keys in the order they are written.
         private static Map<String, Object> toMap(TomlTable table) {
             var map = new LinkedHashMap<String, Object>();
-            table.toMap().forEach((key, value) -> map.put(key, toTree(value)));
+            table.keyPathSet().stream()
+                    .sorted(Comparator.<List<String>>comparingInt(path -> table.inputPositionOf(path).line())
+                            .thenComparingInt(path -> table.inputPositionOf(path).column()))
+                    .forEach(path -> map.put(String.join(".", path), toTree(table.get(path))));
             return map;
         }
 

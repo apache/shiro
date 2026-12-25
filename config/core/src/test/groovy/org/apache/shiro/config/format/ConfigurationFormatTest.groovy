@@ -58,4 +58,24 @@ class ConfigurationFormatTest {
         // a comment separates tokens, it does not join them into 1000
         assertThrows(ConfigurationException, { jsonc.parse(new StringReader('{"main": {"timeout": 1/* ms */000}}')) })
     }
+
+    @Test
+    void tomlKeepsDottedKeysInSourceOrder() {
+        def toml = '''
+            [main]
+            securityManager.sessionManager.globalSessionTimeout = 1800000
+            myRealm.class = "com.foo.MyRealm"
+            securityManager.realms = "$myRealm"
+            [main.cache]
+            class = "com.foo.Cache"
+            [users]
+            john.doe = "secret"
+        '''
+
+        def tree = new TomlConfigurationFormat().parse(new StringReader(toml))
+
+        assertEquals(['securityManager.sessionManager.globalSessionTimeout', 'myRealm.class',
+                      'securityManager.realms', 'cache.class'], tree.main.keySet() as List)
+        assertEquals(['john.doe': 'secret'], tree.users)
+    }
 }
