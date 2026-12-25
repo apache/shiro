@@ -18,10 +18,12 @@
  */
 package org.apache.shiro.config.format
 
+import org.apache.shiro.config.ConfigurationException
 import org.apache.shiro.config.Ini
 import org.junit.jupiter.api.Test
 
 import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertThrows
 
 class ConfigurationFormatTest {
     @Test
@@ -38,5 +40,22 @@ class ConfigurationFormatTest {
                 assertEquals(it.keySet() as List, actual.getSection(it.name).keySet() as List, extension)
             }
         }
+    }
+
+    @Test
+    void jsonIsStrictAndOnlyJsoncTakesComments() {
+        def json = new JsonConfigurationFormat()
+        def jsonc = new JsonConfigurationFormat.WithComments()
+        def commented = '{"users": /* c */ {"admin": "secret"}} // c'
+
+        assertEquals([users: [admin: 'secret']], json.parse(new StringReader('{"users": {"admin": "secret"}}')))
+        assertEquals([users: [admin: 'secret']], jsonc.parse(new StringReader(commented)))
+        assertEquals([:], jsonc.parse(new StringReader('// nothing here')))
+
+        [commented, '{"users": {},}', '{"users": {}} {}', '["users"]'].each { text ->
+            assertThrows(ConfigurationException, { json.parse(new StringReader(text)) }, text)
+        }
+        // a comment separates tokens, it does not join them into 1000
+        assertThrows(ConfigurationException, { jsonc.parse(new StringReader('{"main": {"timeout": 1/* ms */000}}')) })
     }
 }
