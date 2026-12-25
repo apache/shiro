@@ -54,8 +54,16 @@ public class JsonConfigurationFormat implements ConfigurationFormat {
     }
 
     @Override
+    @SneakyThrows(IOException.class)
     public Map<?, ?> parse(Reader reader) {
-        return Parser.parse(reader);
+        var text = new StringWriter();
+        reader.transferTo(text);
+        String json = toJson(text.toString());
+        return json.isBlank() ? Map.of() : Parser.parse(json);
+    }
+
+    String toJson(String text) {
+        return text;
     }
 
     @Override
@@ -84,22 +92,15 @@ public class JsonConfigurationFormat implements ConfigurationFormat {
         }
 
         @Override
-        @SneakyThrows(IOException.class)
-        public Map<?, ?> parse(Reader reader) {
-            var text = new StringWriter();
-            reader.transferTo(text);
-            return super.parse(new StringReader(stripComments(text.toString())));
-        }
-
-        private static String stripComments(String text) {
+        String toJson(String text) {
             return STRINGS_AND_COMMENTS.matcher(text).replaceAll("$1");
         }
     }
 
     // keeps Jakarta JSON types out of the outer class, which must load when the library is absent
     private interface Parser {
-        static Map<?, ?> parse(Reader reader) {
-            try (var json = Json.createReader(reader)) {
+        static Map<?, ?> parse(String text) {
+            try (var json = Json.createReader(new StringReader(text))) {
                 return (Map<?, ?>) toTree(json.readObject());
             } catch (RuntimeException e) {
                 throw new ConfigurationException("Unable to parse JSON configuration.", e);

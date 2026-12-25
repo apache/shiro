@@ -102,14 +102,14 @@ public interface ConfigurationFormats {
      * @throws ConfigurationException if the configuration cannot be loaded.
      */
     static Ini load(String resourcePath, InputStream is) throws ConfigurationException {
-        var format = findFormat(extension(resourcePath));
-        if (format.isEmpty()) {
-            var ini = new Ini();
-            ini.load(is);
-            return ini;
-        }
-        try (var reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
-            return toIni(format.get().parse(reader));
+        try (is) {
+            var format = findFormat(extension(resourcePath));
+            if (format.isEmpty()) {
+                var ini = new Ini();
+                ini.load(is);
+                return ini;
+            }
+            return toIni(format.get().parse(new InputStreamReader(is, StandardCharsets.UTF_8)));
         } catch (IOException e) {
             throw new ConfigurationException(e);
         }

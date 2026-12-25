@@ -46,6 +46,8 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import java.util.List;
 import java.util.Optional;
 
+import static java.util.function.Predicate.not;
+
 /**
  * @since 1.4.0
  */
@@ -152,12 +154,13 @@ public class ShiroAutoConfiguration extends AbstractShiroConfiguration {
     }
 
     static class ConfigurationFileCondition implements Condition {
+        // the INI locations come first and have their own realm beans, so an existing shiro.ini wins
         static Optional<String> findLocation() {
             return ConfigurationFormats.defaultLocations(
                             List.of(CLASSPATH_INI_LOCATION, META_INF_INI_LOCATION)).stream()
-                    .filter(location -> !location.endsWith(ConfigurationFormats.INI_EXTENSION))
                     .filter(ResourceUtils::resourceExists)
-                    .findFirst();
+                    .findFirst()
+                    .filter(not(location -> location.endsWith(ConfigurationFormats.INI_EXTENSION)));
         }
 
         @Override
