@@ -42,8 +42,9 @@ public interface ConfigurationFormat {
     Set<String> extensions();
 
     /**
-     * Parses the configuration text into a tree made of {@link Map}s with {@code String} keys,
-     * {@link java.util.List}s and scalar values. Maps must keep the order of the keys in the text.
+     * Parses the configuration text into a tree made of {@link Map}s, {@link java.util.List}s and scalar values.
+     * Keys are converted with {@link String#valueOf(Object)}, so they do not have to be strings.
+     * Maps must keep the order of the keys in the text.
      *
      * @param reader the configuration text. The caller closes it.
      * @return the root of the parsed tree, never {@code null}. Empty text gives an empty map.

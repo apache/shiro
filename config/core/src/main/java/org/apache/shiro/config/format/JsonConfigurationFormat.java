@@ -115,8 +115,10 @@ public class JsonConfigurationFormat implements ConfigurationFormat {
             try (var json = Json.createParser(new StringReader(text))) {
                 json.next();
                 var root = (Map<?, ?>) toTree(json.getObject());
-                // fails on anything after the root object, which a JsonReader would silently ignore
-                json.hasNext();
+                // a JsonReader would silently ignore anything after the root object
+                if (json.hasNext()) {
+                    throw new JsonException("Unexpected text after the root object.");
+                }
                 return root;
             } catch (RuntimeException e) {
                 throw new ConfigurationException("Unable to parse JSON configuration.", e);
