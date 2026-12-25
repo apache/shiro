@@ -21,6 +21,8 @@ package org.apache.shiro.spring.boot.autoconfigure;
 import org.apache.shiro.authc.Authenticator;
 import org.apache.shiro.authc.pam.AuthenticationStrategy;
 import org.apache.shiro.authz.Authorizer;
+import org.apache.shiro.config.ConfigurationFormats;
+import org.apache.shiro.lang.io.ResourceUtils;
 import org.apache.shiro.mgt.SessionStorageEvaluator;
 import org.apache.shiro.mgt.SessionsSecurityManager;
 import org.apache.shiro.mgt.SubjectDAO;
@@ -35,9 +37,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnResource;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import java.util.List;
+import java.util.Optional;
+
+import static java.util.function.Predicate.not;
 
 /**
  * @since 1.4.0
@@ -46,6 +55,9 @@ import java.util.List;
 @SuppressWarnings("SpringFacetCodeInspection")
 @ConditionalOnProperty(name = "shiro.enabled", matchIfMissing = true)
 public class ShiroAutoConfiguration extends AbstractShiroConfiguration {
+
+    private static final String CLASSPATH_INI_LOCATION = "classpath:shiro.ini";
+    private static final String META_INF_INI_LOCATION = "classpath:META-INF/shiro.ini";
 
     @Bean
     @ConditionalOnMissingBean
@@ -118,15 +130,43 @@ public class ShiroAutoConfiguration extends AbstractShiroConfiguration {
     }
 
     @Bean
-    @ConditionalOnResource(resources = "classpath:shiro.ini")
+    @ConditionalOnResource(resources = CLASSPATH_INI_LOCATION)
     protected Realm iniClasspathRealm() {
-        return iniRealmFromLocation("classpath:shiro.ini");
+        return iniRealmFromLocation(CLASSPATH_INI_LOCATION);
     }
 
     @Bean
-    @ConditionalOnResource(resources = "classpath:META-INF/shiro.ini")
+    @ConditionalOnResource(resources = META_INF_INI_LOCATION)
     protected Realm iniMetaInfClasspathRealm() {
-        return iniRealmFromLocation("classpath:META-INF/shiro.ini");
+        return iniRealmFromLocation(META_INF_INI_LOCATION);
+    }
+
+    /**
+     * Creates a realm from {@code shiro.yaml}, {@code shiro.toml} or any other
+     * {@link ConfigurationFormats#extensions() available format}, in the same two locations as {@code shiro.ini}.
+     *
+     * @since 3.1
+     */
+    @Bean
+    @Conditional(ConfigurationFileCondition.class)
+    protected Realm configurationFileRealm() {
+        return iniRealmFromLocation(ConfigurationFileCondition.findLocation().orElseThrow());
+    }
+
+    static class ConfigurationFileCondition implements Condition {
+        // the INI locations come first and have their own realm beans, so an existing shiro.ini wins
+        static Optional<String> findLocation() {
+            return ConfigurationFormats.defaultLocations(
+                            List.of(CLASSPATH_INI_LOCATION, META_INF_INI_LOCATION)).stream()
+                    .filter(ResourceUtils::resourceExists)
+                    .findFirst()
+                    .filter(not(location -> location.endsWith(ConfigurationFormats.INI_EXTENSION)));
+        }
+
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            return findLocation().isPresent();
+        }
     }
 
     @Bean

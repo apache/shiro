@@ -133,6 +133,9 @@
         <junit.server.jetty.version>3.5.0</junit.server.jetty.version>
         <hibernate.version>7.4.18.Final</hibernate.version>
         <taglibs.standard.version>1.2.5</taglibs.standard.version>
+        <snakeyaml.engine.version>3.2</snakeyaml.engine.version>
+        <tomlj.version>2.2.0</tomlj.version>
+        <parsson.version>1.1.9</parsson.version>
         <lombok.version>1.18.48</lombok.version>
         <!-- modules using Lombok set delombok.phase=prepare-package and javadoc.sourcepath=${javadoc.delombok.sourcepath} -->
         <delombok.phase>none</delombok.phase>
@@ -1187,6 +1190,22 @@
                 <artifactId>log4j-to-slf4j</artifactId>
                 <version>${log4j.version}</version>
                 <scope>test</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.snakeyaml</groupId>
+                <artifactId>snakeyaml-engine</artifactId>
+                <version>${snakeyaml.engine.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.tomlj</groupId>
+                <artifactId>tomlj</artifactId>
+                <version>${tomlj.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.parsson</groupId>
+                <artifactId>parsson</artifactId>
+                <version>${parsson.version}</version>
             </dependency>
 
             <dependency>
