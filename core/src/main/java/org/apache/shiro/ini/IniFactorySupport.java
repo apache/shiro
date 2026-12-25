@@ -18,6 +18,7 @@
  */
 package org.apache.shiro.ini;
 
+import org.apache.shiro.config.ConfigurationFormats;
 import org.apache.shiro.config.Ini;
 import org.apache.shiro.lang.io.ResourceUtils;
 import org.apache.shiro.util.AbstractFactory;
@@ -26,6 +27,7 @@ import org.apache.shiro.lang.util.Factory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -89,19 +91,22 @@ public abstract class IniFactorySupport<T> extends AbstractFactory<T> {
 
     /**
      * Returns a new Ini instance created from the default {@code classpath:shiro.ini} file, or {@code null} if
-     * the file does not exist.
+     * the file does not exist. If it does not exist, the same file name with the extension of every other
+     * {@link ConfigurationFormats#extensions() available format} is tried, such as {@code classpath:shiro.yaml}.
      *
      * @return a new Ini instance created from the default {@code classpath:shiro.ini} file, or {@code null} if
      * the file does not exist.
      */
     public static Ini loadDefaultClassPathIni() {
         Ini ini = null;
-        if (ResourceUtils.resourceExists(DEFAULT_INI_RESOURCE_PATH)) {
-            LOGGER.debug("Found shiro.ini at the root of the classpath.");
+        String path = ConfigurationFormats.defaultLocations(List.of(DEFAULT_INI_RESOURCE_PATH)).stream()
+                .filter(ResourceUtils::resourceExists).findFirst().orElse(null);
+        if (path != null) {
+            LOGGER.debug("Found {}.", path);
             ini = new Ini();
-            ini.loadFromPath(DEFAULT_INI_RESOURCE_PATH);
+            ini.loadFromPath(path);
             if (CollectionUtils.isEmpty(ini)) {
-                LOGGER.warn("shiro.ini found at the root of the classpath, but it did not contain any data.");
+                LOGGER.warn("{} found, but it did not contain any data.", path);
             }
         }
         return ini;

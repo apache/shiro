@@ -272,7 +272,7 @@ public final class Ini implements Map<String, Ini.Section> {
         } catch (IOException e) {
             throw new ConfigurationException(e);
         }
-        load(is);
+        putAll(ConfigurationFormats.load(resourcePath, is));
     }
 
     /**

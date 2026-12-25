@@ -33,10 +33,24 @@
     <packaging>bundle</packaging>
     <properties>
         <module.name>config.core</module.name>
+        <delombok.phase>prepare-package</delombok.phase>
+        <javadoc.sourcepath>${javadoc.delombok.sourcepath}</javadoc.sourcepath>
     </properties>
 
     <build>
         <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <annotationProcessorPath>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </annotationProcessorPath>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.felix</groupId>
                 <artifactId>maven-bundle-plugin</artifactId>
@@ -47,8 +61,19 @@
                         <Export-Package>org.apache.shiro.config*;version=${project.version}</Export-Package>
                         <Import-Package>
                             org.apache.shiro.lang*;version="${shiro.osgi.importRange}",
+                            org.snakeyaml.engine*;resolution:=optional,
+                            org.tomlj*;resolution:=optional,
+                            jakarta.json*;resolution:=optional,
                             *
                         </Import-Package>
+                        <Require-Capability>
+                          osgi.extender; filter:="(osgi.extender=osgi.serviceloader.registrar)",
+                          osgi.extender; filter:="(osgi.extender=osgi.serviceloader.processor)",
+                          osgi.serviceloader; filter:="(osgi.serviceloader=org.apache.shiro.config.ConfigurationFormat)"; cardinality:=multiple
+                        </Require-Capability>
+                        <Provide-Capability>
+                          osgi.serviceloader; osgi.serviceloader=org.apache.shiro.config.ConfigurationFormat
+                        </Provide-Capability>
                         <_removeheaders>Bnd-LastModified</_removeheaders>
                         <_reproducible>true</_reproducible>
                     </instructions>
@@ -62,6 +87,32 @@
             <groupId>org.apache.shiro</groupId>
             <artifactId>shiro-lang</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.snakeyaml</groupId>
+            <artifactId>snakeyaml-engine</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.tomlj</groupId>
+            <artifactId>tomlj</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.json</groupId>
+            <artifactId>jakarta.json-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.parsson</groupId>
+            <artifactId>parsson</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
-
 </project>

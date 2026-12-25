@@ -1,0 +1,21 @@
+# comment
+[main.myRealm]
+class = "org.example.MyRealm"
+enabled = true
+
+[main.securityManager]
+sessionManager.globalSessionTimeout = 1800000
+realms = ["$myRealm", "$iniRealm"]
+
+[users]
+admin = "secret, admin"
+guest = ['"gu:est"', "guest"]
+
+[roles]
+admin = "*"
+
+[urls]
+"/zebra/**" = "anon"
+"/index.html" = ["authc", "roles[admin]"]
+"/**" = "authc"
+"/api/**" = "noSessionCreation, authcBasic"
