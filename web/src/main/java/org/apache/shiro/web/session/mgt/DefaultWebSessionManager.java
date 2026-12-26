@@ -130,13 +130,13 @@ public class DefaultWebSessionManager extends DefaultSessionManager implements W
                     ShiroHttpServletRequest.COOKIE_SESSION_ID_SOURCE);
         } else if (isSessionIdUrlRewritingEnabled()) {
             //not in a cookie, or cookie is disabled - try the request URI as a fallback (i.e. due to URL rewriting):
+            String name = getSessionIdName();
 
             //try the URI path segment parameters first:
-            id = getUriPathSegmentParamValue(request, ShiroHttpSession.DEFAULT_SESSION_ID_NAME);
+            id = getUriPathSegmentParamValue(request, name);
 
             if (id == null && request instanceof HttpServletRequest) {
                 //not a URI path segment parameter, try the query parameters:
-                String name = getSessionIdName();
                 HttpServletRequest httpServletRequest = WebUtils.toHttp(request);
                 String queryString = httpServletRequest.getQueryString();
                 if (queryString != null && queryString.contains(name)) {
@@ -197,23 +197,46 @@ public class DefaultWebSessionManager extends DefaultSessionManager implements W
         //uri now contains only the path segment params
         uri = uri.substring(index + 1);
 
-        //we only care about the last JSESSIONID param:
-        index = uri.lastIndexOf(token);
+        //we only care about the last matching segment param:
+        index = findLastPathParamIndex(uri, token);
         if (index < 0) {
-            //no segment param:
             return null;
         }
 
         uri = uri.substring(index + token.length());
 
-        //strip off any remaining segment params:
-        index = uri.indexOf(';');
-        if (index >= 0) {
-            uri = uri.substring(0, index);
+        //strip off any remaining segment params or following path segments:
+        int endIndex = findFirstDelimiterIndex(uri);
+        if (endIndex >= 0) {
+            uri = uri.substring(0, endIndex);
         }
 
         //what remains is the value
         return uri;
+    }
+
+    private static int findLastPathParamIndex(String uri, String token) {
+        int searchFrom = uri.length();
+        while (searchFrom >= 0) {
+            int index = uri.lastIndexOf(token, searchFrom);
+            if (index <= 0 || uri.charAt(index - 1) == ';') {
+                return index;
+            }
+            searchFrom = index - 1;
+        }
+        return -1;
+    }
+
+    private static int findFirstDelimiterIndex(String value) {
+        int semicolonIndex = value.indexOf(';');
+        int slashIndex = value.indexOf('/');
+        if (semicolonIndex < 0) {
+            return slashIndex;
+        }
+        if (slashIndex < 0) {
+            return semicolonIndex;
+        }
+        return Math.min(semicolonIndex, slashIndex);
     }
 
     //since 1.2.1

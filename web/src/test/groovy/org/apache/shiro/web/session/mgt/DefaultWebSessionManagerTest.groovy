@@ -329,4 +329,81 @@ public class DefaultWebSessionManagerTest {
 
         verify request
     }
+
+    @Test
+    void testSessionIDRequestPathParameterWithTrailingPathSegment() {
+
+        def request = createMock(HttpServletRequest)
+
+        def id = 'baz'
+        def path = "/foo/bar;JSESSIONID=$id/next/segment"
+
+        expect(request.getRequestURI()).andReturn(path.toString())
+        replay request
+
+        String found = mgr.getUriPathSegmentParamValue(request, ShiroHttpSession.DEFAULT_SESSION_ID_NAME)
+
+        assertEquals id, found
+
+        verify request
+    }
+
+    @Test
+    void testSessionIDRequestPathParameterDoesNotMatchSuffixOfAnotherParam() {
+
+        def request = createMock(HttpServletRequest)
+
+        def path = '/foo/bar;MY_JSESSIONID=baz'
+
+        expect(request.getRequestURI()).andReturn(path)
+        replay request
+
+        assertNull mgr.getUriPathSegmentParamValue(request, ShiroHttpSession.DEFAULT_SESSION_ID_NAME)
+
+        verify request
+    }
+
+    @Test
+    void testSessionIDRequestPathParameterDoesNotMatchPlainPathSegmentAfterSemicolon() {
+
+        def request = createMock(HttpServletRequest)
+
+        def path = '/foo/bar;key=1/JSESSIONID=baz'
+
+        expect(request.getRequestURI()).andReturn(path)
+        replay request
+
+        assertNull mgr.getUriPathSegmentParamValue(request, ShiroHttpSession.DEFAULT_SESSION_ID_NAME)
+
+        verify request
+    }
+
+    @Test
+    void testGetSessionIdWithCustomSessionIdCookieNameInUriPathParam() {
+
+        Cookie cookie = createMock(Cookie.class)
+        mgr.setSessionIdCookie(cookie)
+        mgr.setSessionIdCookieEnabled(false)
+        mgr.setSessionIdUrlRewritingEnabled(true)
+
+        HttpServletRequest request = createMock(HttpServletRequest.class)
+        HttpServletResponse response = createMock(HttpServletResponse.class)
+
+        String id = '12345'
+
+        expect(cookie.getName()).andReturn('CUSTOM_SID')
+        expect(request.getRequestURI()).andReturn("/foo/bar;CUSTOM_SID=$id" as String)
+        request.setAttribute(ShiroHttpServletRequest.REFERENCED_SESSION_ID_SOURCE,
+                ShiroHttpServletRequest.URL_SESSION_ID_SOURCE)
+        request.setAttribute(ShiroHttpServletRequest.REFERENCED_SESSION_ID, id)
+        request.setAttribute(ShiroHttpServletRequest.REFERENCED_SESSION_ID_IS_VALID, Boolean.TRUE)
+        request.setAttribute(ShiroHttpServletRequest.SESSION_ID_URL_REWRITING_ENABLED, Boolean.TRUE)
+
+        replay(cookie, request, response)
+
+        Serializable sessionId = mgr.getSessionId(request, response)
+        assertEquals(id, sessionId)
+
+        verify(cookie, request, response)
+    }
 }
