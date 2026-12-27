@@ -614,6 +614,18 @@ public abstract class AuthorizingRealm extends AuthenticatingRealm
         return hasRole(roleIdentifier, info);
     }
 
+    /**
+     * Returns the roles from the {@link #getAuthorizationInfo(PrincipalCollection) AuthorizationInfo} of the
+     * given principals.
+     *
+     * @since 3.1.0
+     */
+    @Override
+    public Set<String> getRoles(PrincipalCollection principals) {
+        AuthorizationInfo info = getAuthorizationInfo(principals);
+        return info == null || info.getRoles() == null ? Set.of() : Set.copyOf(info.getRoles());
+    }
+
     protected boolean hasRole(String roleIdentifier, AuthorizationInfo info) {
         return info != null && info.getRoles() != null && info.getRoles().contains(roleIdentifier);
     }
