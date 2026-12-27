@@ -388,11 +388,6 @@ public class ModularRealmAuthorizer implements Authorizer, PermissionResolverAwa
     }
 
     /**
-     * Returns <code>true</code> if any of the configured realms'
-     * {@link #hasRole(org.apache.shiro.subject.PrincipalCollection, String)} call returns <code>true</code>,
-     * <code>false</code> otherwise.
-     */
-    /**
      * Returns the combined roles from all configured realms that implement {@link Authorizer}.
      *
      * @since 3.1.0
@@ -406,6 +401,11 @@ public class ModularRealmAuthorizer implements Authorizer, PermissionResolverAwa
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /**
+     * Returns <code>true</code> if any of the configured realms'
+     * {@link #hasRole(org.apache.shiro.subject.PrincipalCollection, String)} call returns <code>true</code>,
+     * <code>false</code> otherwise.
+     */
     @Override
     public boolean hasRole(PrincipalCollection principals, String roleIdentifier) {
         assertRealmsConfigured();
