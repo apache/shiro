@@ -26,6 +26,8 @@ import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.util.ThreadState;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.apache.shiro.session.Session;
 
 /**
  * Manages thread-state for {@link Subject Subject} access (supporting
@@ -99,6 +101,12 @@ public class SubjectThreadState implements ThreadState {
         ThreadContext.bind(this.subject);
         if (securityManager != null) {
             ThreadContext.bind(securityManager);
+        }
+        Object existingSessionCache = this.originalResources.get(ThreadContext.SESSION_CACHE_KEY);
+        if (existingSessionCache instanceof Map<?, ?>) {
+            ThreadContext.put(ThreadContext.SESSION_CACHE_KEY, existingSessionCache);
+        } else {
+            ThreadContext.put(ThreadContext.SESSION_CACHE_KEY, new ConcurrentHashMap<Object, Session>());
         }
     }
 

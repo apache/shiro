@@ -18,12 +18,15 @@
  */
 package org.apache.shiro.session.mgt;
 
+import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.session.ExpiredSessionException;
 import org.apache.shiro.session.InvalidSessionException;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.session.SessionListener;
 import org.apache.shiro.session.SessionListenerAdapter;
+import org.apache.shiro.session.StoppedSessionException;
 import org.apache.shiro.session.mgt.eis.SessionDAO;
+import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.easymock.EasyMock;
 import org.easymock.IArgumentMatcher;
@@ -35,6 +38,7 @@ import org.junit.jupiter.api.parallel.Isolated;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.eq;
@@ -236,6 +240,216 @@ public class DefaultSessionManagerTest {
         } finally {
             // cleanup after test
             sessionManager.destroy();
+        }
+    }
+
+    /**
+     * Tests SHIRO-317: session is read from the DAO once per Subject execution and isolated across executions.
+     */
+    @Test
+    void testSessionIsReadOncePerExecution() {
+        SessionDAO sessionDAO = createMock(SessionDAO.class);
+        sm.setSessionDAO(sessionDAO);
+        sm.setSessionValidationSchedulerEnabled(false);
+
+        DefaultSecurityManager securityManager = new DefaultSecurityManager();
+        securityManager.setSessionManager(sm);
+
+        String sessionId = UUID.randomUUID().toString();
+        SimpleSession session = new SimpleSession();
+        session.setId(sessionId);
+        session.setAttribute("role", "admin");
+
+        // Expect exactly 2 readSession calls total: once in the first execution, once in the second execution.
+        expect(sessionDAO.readSession(sessionId)).andReturn(session).times(2);
+        sessionDAO.update(session);
+        expectLastCall().times(2);
+        replay(sessionDAO);
+
+        try {
+            Subject subject = new Subject.Builder(securityManager).buildSubject();
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sessionId);
+                assertThat(sm.getAttribute(key, "role")).isEqualTo("admin");
+                assertThat(sm.getTimeout(key)).isEqualTo(session.getTimeout());
+                sm.touch(key);
+                sm.setAttribute(key, "k", "v");
+                assertThat(sm.getAttribute(key, "k")).isEqualTo("v");
+                return null;
+            });
+
+            // A separate execution must read from the DAO again rather than leaking across scopes.
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sessionId);
+                assertThat(sm.getAttribute(key, "k")).isEqualTo("v");
+                return null;
+            });
+
+            verify(sessionDAO);
+        } finally {
+            securityManager.destroy();
+        }
+    }
+
+    /**
+     * Tests SHIRO-317: stopping a session evicts it from the execution cache.
+     */
+    @Test
+    void testStoppedSessionIsEvictedFromExecutionCache() {
+        SessionDAO sessionDAO = createMock(SessionDAO.class);
+        sm.setSessionDAO(sessionDAO);
+        sm.setSessionValidationSchedulerEnabled(false);
+        sm.setDeleteInvalidSessions(false);
+
+        DefaultSecurityManager securityManager = new DefaultSecurityManager();
+        securityManager.setSessionManager(sm);
+
+        String sessionId = UUID.randomUUID().toString();
+        SimpleSession session = new SimpleSession();
+        session.setId(sessionId);
+
+        expect(sessionDAO.readSession(sessionId)).andReturn(session).times(2);
+        sessionDAO.update(session);
+        expectLastCall().times(2);
+        replay(sessionDAO);
+
+        try {
+            Subject subject = new Subject.Builder(securityManager).buildSubject();
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sessionId);
+                sm.getTimeout(key);
+                sm.stop(key);
+                assertThatThrownBy(() -> sm.getTimeout(key)).isInstanceOf(StoppedSessionException.class);
+                return null;
+            });
+
+            verify(sessionDAO);
+        } finally {
+            securityManager.destroy();
+        }
+    }
+
+    /**
+     * Tests SHIRO-317: disabling sessionRequestCacheEnabled restores per-call DAO reads.
+     */
+    @Test
+    void testDisablingSessionRequestCacheReadsFromDaoEachTime() {
+        SessionDAO sessionDAO = createMock(SessionDAO.class);
+        sm.setSessionDAO(sessionDAO);
+        sm.setSessionValidationSchedulerEnabled(false);
+        sm.setSessionRequestCacheEnabled(false);
+
+        DefaultSecurityManager securityManager = new DefaultSecurityManager();
+        securityManager.setSessionManager(sm);
+
+        String sessionId = UUID.randomUUID().toString();
+        SimpleSession session = new SimpleSession();
+        session.setId(sessionId);
+
+        expect(sessionDAO.readSession(sessionId)).andReturn(session).times(3);
+        replay(sessionDAO);
+
+        try {
+            Subject subject = new Subject.Builder(securityManager).buildSubject();
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sessionId);
+                sm.getTimeout(key);
+                sm.getHost(key);
+                sm.getLastAccessTime(key);
+                return null;
+            });
+
+            verify(sessionDAO);
+        } finally {
+            securityManager.destroy();
+        }
+    }
+
+    /**
+     * Tests SHIRO-317: two DefaultSessionManager instances sharing an execution scope do not leak cached sessions.
+     */
+    @Test
+    void testMultipleSessionManagersDoNotShareCachedSessions() {
+        SessionDAO firstDao = createMock(SessionDAO.class);
+        sm.setSessionDAO(firstDao);
+        sm.setSessionValidationSchedulerEnabled(false);
+
+        DefaultSessionManager secondManager = new DefaultSessionManager();
+        SessionDAO secondDao = createMock(SessionDAO.class);
+        secondManager.setSessionDAO(secondDao);
+        secondManager.setSessionValidationSchedulerEnabled(false);
+
+        DefaultSecurityManager securityManager = new DefaultSecurityManager();
+        securityManager.setSessionManager(sm);
+
+        String sharedSessionId = UUID.randomUUID().toString();
+        SimpleSession firstSession = new SimpleSession();
+        firstSession.setId(sharedSessionId);
+        firstSession.setAttribute("source", "first");
+
+        SimpleSession secondSession = new SimpleSession();
+        secondSession.setId(sharedSessionId);
+        secondSession.setAttribute("source", "second");
+
+        expect(firstDao.readSession(sharedSessionId)).andReturn(firstSession).once();
+        expect(secondDao.readSession(sharedSessionId)).andReturn(secondSession).once();
+        replay(firstDao, secondDao);
+
+        try {
+            Subject subject = new Subject.Builder(securityManager).buildSubject();
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sharedSessionId);
+                assertThat(sm.getAttribute(key, "source")).isEqualTo("first");
+                assertThat(secondManager.getAttribute(key, "source")).isEqualTo("second");
+                assertThat(sm.getAttribute(key, "source")).isEqualTo("first");
+                assertThat(secondManager.getAttribute(key, "source")).isEqualTo("second");
+                return null;
+            });
+
+            verify(firstDao, secondDao);
+        } finally {
+            secondManager.destroy();
+            securityManager.destroy();
+        }
+    }
+
+    /**
+     * Tests SHIRO-317: eviction still clears cached entries even if caching is disabled before stop/delete.
+     */
+    @Test
+    void testEvictionWorksEvenWhenCachingIsDisabledMidExecution() {
+        SessionDAO sessionDAO = createMock(SessionDAO.class);
+        sm.setSessionDAO(sessionDAO);
+        sm.setSessionValidationSchedulerEnabled(false);
+        sm.setDeleteInvalidSessions(false);
+
+        DefaultSecurityManager securityManager = new DefaultSecurityManager();
+        securityManager.setSessionManager(sm);
+
+        String sessionId = UUID.randomUUID().toString();
+        SimpleSession session = new SimpleSession();
+        session.setId(sessionId);
+
+        expect(sessionDAO.readSession(sessionId)).andReturn(session).times(3);
+        sessionDAO.update(session);
+        expectLastCall().times(2);
+        replay(sessionDAO);
+
+        try {
+            Subject subject = new Subject.Builder(securityManager).buildSubject();
+            subject.execute(() -> {
+                SessionKey key = new DefaultSessionKey(sessionId);
+                sm.getTimeout(key);
+                sm.setSessionRequestCacheEnabled(false);
+                sm.stop(key);
+                sm.setSessionRequestCacheEnabled(true);
+                assertThatThrownBy(() -> sm.getTimeout(key)).isInstanceOf(StoppedSessionException.class);
+                return null;
+            });
+
+            verify(sessionDAO);
+        } finally {
+            securityManager.destroy();
         }
     }
 

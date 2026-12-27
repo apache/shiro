@@ -19,9 +19,11 @@
 package org.apache.shiro.util;
 
 import org.apache.shiro.mgt.SecurityManager;
+import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.SubjectCallable;
 import org.apache.shiro.subject.support.SubjectRunnable;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 /**
@@ -50,6 +52,14 @@ public interface ScopedValues {
     }
 
     default void run(SubjectRunnable runnable, Runnable target, Subject subject, SecurityManager securityManager) {
+        throw new IllegalStateException("ScopedValues are not supported in this Java version");
+    }
+
+    default Map<Object, Session> getSessionCache() {
+        throw new IllegalStateException("ScopedValues are not supported in this Java version");
+    }
+
+    default <T> T callWithSessionCache(Callable<T> target) throws Exception {
         throw new IllegalStateException("ScopedValues are not supported in this Java version");
     }
 }

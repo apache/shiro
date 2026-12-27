@@ -56,6 +56,11 @@ public abstract class ThreadContext {
     public static final String SUBJECT_KEY = ThreadContext.class.getName() + "_SUBJECT_KEY";
 
     /**
+     * per-execution session lookup cache key.
+     */
+    public static final String SESSION_CACHE_KEY = ThreadContext.class.getName() + "_SESSION_CACHE_KEY";
+
+    /**
      * Private internal log instance.
      */
     private static final Logger LOGGER = LoggerFactory.getLogger(ThreadContext.class);

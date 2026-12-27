@@ -22,6 +22,9 @@ import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.ExecutionException;
 import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.CollectionUtils;
+import org.apache.shiro.util.ScopedValues;
+import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.web.config.ShiroFilterConfiguration;
 import org.apache.shiro.web.filter.mgt.FilterChainResolver;
 import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
@@ -37,7 +40,9 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Abstract base class that provides all standard Shiro request filtering behavior and expects
@@ -369,14 +374,17 @@ public abstract class AbstractShiroFilter extends OncePerRequestFilter {
         Throwable t = null;
 
         try {
-            final ServletRequest request = prepareServletRequest(servletRequest, servletResponse, chain);
-            final ServletResponse response = prepareServletResponse(request, servletResponse, chain);
+            executeWithSessionCache(() -> {
+                final ServletRequest request = prepareServletRequest(servletRequest, servletResponse, chain);
+                final ServletResponse response = prepareServletResponse(request, servletResponse, chain);
 
-            final Subject subject = createSubject(request, response);
+                final Subject subject = createSubject(request, response);
 
-            subject.execute((Callable<Void>) () -> {
-                updateSessionLastAccessTime(request, response);
-                executeChain(request, response, chain);
+                subject.execute((Callable<Void>) () -> {
+                    updateSessionLastAccessTime(request, response);
+                    executeChain(request, response, chain);
+                    return null;
+                });
                 return null;
             });
         } catch (ExecutionException ex) {
@@ -395,6 +403,27 @@ public abstract class AbstractShiroFilter extends OncePerRequestFilter {
             //otherwise it's not one of the two exceptions expected by the filter method signature - wrap it in one:
             String msg = "Filtered request failed.";
             throw new ServletException(msg, t);
+        }
+    }
+
+    private void executeWithSessionCache(Callable<Void> callable) throws Exception {
+        if (ScopedValues.INSTANCE.isSupported()) {
+            ScopedValues.INSTANCE.callWithSessionCache(callable);
+            return;
+        }
+        if (ThreadContext.get(ThreadContext.SESSION_CACHE_KEY) != null) {
+            callable.call();
+            return;
+        }
+        Map<Object, Object> originalResources = ThreadContext.getResources();
+        try {
+            ThreadContext.put(ThreadContext.SESSION_CACHE_KEY, new ConcurrentHashMap<Object, Session>());
+            callable.call();
+        } finally {
+            ThreadContext.remove();
+            if (!CollectionUtils.isEmpty(originalResources)) {
+                ThreadContext.setResources(originalResources);
+            }
         }
     }
 

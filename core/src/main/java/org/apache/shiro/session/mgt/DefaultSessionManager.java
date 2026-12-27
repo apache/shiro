@@ -24,6 +24,8 @@ import org.apache.shiro.session.Session;
 import org.apache.shiro.session.UnknownSessionException;
 import org.apache.shiro.session.mgt.eis.MemorySessionDAO;
 import org.apache.shiro.session.mgt.eis.SessionDAO;
+import org.apache.shiro.util.ScopedValues;
+import org.apache.shiro.util.ThreadContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +33,8 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Default business-tier implementation of a {@link ValidatingSessionManager}.  All session CRUD operations are
@@ -53,8 +57,11 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
 
     private boolean deleteInvalidSessions;
 
+    private boolean sessionRequestCacheEnabled;
+
     public DefaultSessionManager() {
         this.deleteInvalidSessions = true;
+        this.sessionRequestCacheEnabled = true;
         this.sessionFactory = new SimpleSessionFactory();
         this.sessionDAO = new MemorySessionDAO();
     }
@@ -129,6 +136,29 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
         this.deleteInvalidSessions = deleteInvalidSessions;
     }
 
+    /**
+     * Returns {@code true} if resolved sessions are cached for the duration of the active request/execution
+     * (via {@link ScopedValues} on Java 25+ or {@link ThreadContext} on earlier Java versions)
+     * to avoid repeated {@link SessionDAO#readSession(Serializable)} calls. Defaults to {@code true}.
+     *
+     * @return {@code true} if per-request session lookup caching is enabled, {@code false} otherwise.
+     * @since 3.0.2
+     */
+    public boolean isSessionRequestCacheEnabled() {
+        return sessionRequestCacheEnabled;
+    }
+
+    /**
+     * Sets whether resolved sessions are cached for the duration of the active request/execution to avoid repeated
+     * {@link SessionDAO#readSession(Serializable)} calls.
+     *
+     * @param sessionRequestCacheEnabled {@code true} to enable per-request session lookup caching, {@code false} to disable.
+     * @since 3.0.2
+     */
+    public void setSessionRequestCacheEnabled(boolean sessionRequestCacheEnabled) {
+        this.sessionRequestCacheEnabled = sessionRequestCacheEnabled;
+    }
+
     @Override
     public void setCacheManager(CacheManager cacheManager) {
         this.cacheManager = cacheManager;
@@ -178,6 +208,7 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
             LOGGER.debug("Creating new EIS record for new session instance [" + session + "]");
         }
         sessionDAO.create(session);
+        cacheSession(session);
     }
 
     @Override
@@ -187,6 +218,7 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
             ss.setLastAccessTime(stopTs);
         }
         onChange(session);
+        evictCachedSession(session.getId());
     }
 
     @Override
@@ -202,6 +234,7 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
             simpleSession.setExpired(true);
         }
         onChange(session);
+        evictCachedSession(session.getId());
     }
 
     @Override
@@ -224,13 +257,70 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
                     + "session could not be found.", sessionKey);
             return null;
         }
+        Session cached = getCachedSession(sessionId);
+        if (cached != null) {
+            return cached;
+        }
         Session s = retrieveSessionFromDataSource(sessionId);
         if (s == null) {
             //session ID was provided, meaning one is expected to be found, but we couldn't find one:
             String msg = "Could not find session with ID [" + sessionId + "]";
             throw new UnknownSessionException(msg);
         }
+        cacheSession(s);
         return s;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<Object, Session> resolveExecutionSessionCache() {
+        if (ScopedValues.INSTANCE.isSupported()) {
+            return ScopedValues.INSTANCE.getSessionCache();
+        }
+        Object cache = ThreadContext.get(ThreadContext.SESSION_CACHE_KEY);
+        return cache instanceof Map<?, ?> ? (Map<Object, Session>) cache : null;
+    }
+
+    private Map<Object, Session> getExecutionSessionCache() {
+        return isSessionRequestCacheEnabled() ? resolveExecutionSessionCache() : null;
+    }
+
+    private Session getCachedSession(Serializable sessionId) {
+        Map<Object, Session> cache = getExecutionSessionCache();
+        return cache != null ? cache.get(new CacheKey(this, sessionId)) : null;
+    }
+
+    private void cacheSession(Session session) {
+        if (session == null || session.getId() == null) {
+            return;
+        }
+        Map<Object, Session> cache = getExecutionSessionCache();
+        if (cache != null) {
+            cache.put(new CacheKey(this, session.getId()), session);
+        }
+    }
+
+    private void evictCachedSession(Serializable sessionId) {
+        if (sessionId == null) {
+            return;
+        }
+        Map<Object, Session> cache = resolveExecutionSessionCache();
+        if (cache != null) {
+            cache.remove(new CacheKey(this, sessionId));
+        }
+    }
+
+    private record CacheKey(DefaultSessionManager manager, Serializable sessionId) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof CacheKey other
+                    && this.manager == other.manager
+                    && Objects.equals(this.sessionId, other.sessionId);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(System.identityHashCode(this.manager), this.sessionId);
+        }
     }
 
     protected Serializable getSessionId(SessionKey sessionKey) {
@@ -243,6 +333,7 @@ public class DefaultSessionManager extends AbstractValidatingSessionManager impl
 
     protected void delete(Session session) {
         sessionDAO.delete(session);
+        evictCachedSession(session.getId());
     }
 
     @Override
