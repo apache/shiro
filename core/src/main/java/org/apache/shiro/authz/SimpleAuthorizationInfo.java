@@ -19,7 +19,7 @@
 package org.apache.shiro.authz;
 
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -83,7 +83,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addRole(String role) {
         if (this.roles == null) {
-            this.roles = new HashSet<String>();
+            this.roles = new LinkedHashSet<>();
         }
         this.roles.add(role);
     }
@@ -96,7 +96,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addRoles(Collection<String> roles) {
         if (this.roles == null) {
-            this.roles = new HashSet<String>();
+            this.roles = new LinkedHashSet<>();
         }
         this.roles.addAll(roles);
     }
@@ -125,7 +125,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addStringPermission(String permission) {
         if (this.stringPermissions == null) {
-            this.stringPermissions = new HashSet<String>();
+            this.stringPermissions = new LinkedHashSet<>();
         }
         this.stringPermissions.add(permission);
     }
@@ -138,7 +138,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addStringPermissions(Collection<String> permissions) {
         if (this.stringPermissions == null) {
-            this.stringPermissions = new HashSet<String>();
+            this.stringPermissions = new LinkedHashSet<>();
         }
         this.stringPermissions.addAll(permissions);
     }
@@ -167,7 +167,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addObjectPermission(Permission permission) {
         if (this.objectPermissions == null) {
-            this.objectPermissions = new HashSet<Permission>();
+            this.objectPermissions = new LinkedHashSet<>();
         }
         this.objectPermissions.add(permission);
     }
@@ -181,7 +181,7 @@ public class SimpleAuthorizationInfo implements AuthorizationInfo {
      */
     public void addObjectPermissions(Collection<Permission> permissions) {
         if (this.objectPermissions == null) {
-            this.objectPermissions = new HashSet<Permission>();
+            this.objectPermissions = new LinkedHashSet<>();
         }
         this.objectPermissions.addAll(permissions);
     }
