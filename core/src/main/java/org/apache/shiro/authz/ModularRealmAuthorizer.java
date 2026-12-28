@@ -27,6 +27,9 @@ import org.apache.shiro.subject.PrincipalCollection;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 /**
@@ -382,6 +385,20 @@ public class ModularRealmAuthorizer implements Authorizer, PermissionResolverAwa
                 checkPermission(principals, permission);
             }
         }
+    }
+
+    /**
+     * Returns the combined roles from all configured realms that implement {@link Authorizer}.
+     *
+     * @since 3.1.0
+     */
+    @Override
+    public Set<String> getRoles(PrincipalCollection principals) {
+        assertRealmsConfigured();
+        return getRealms().stream()
+                .flatMap(realm -> realm instanceof Authorizer authorizer
+                        ? authorizer.getRoles(principals).stream() : Stream.empty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
