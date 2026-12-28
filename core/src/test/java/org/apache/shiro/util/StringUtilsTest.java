@@ -21,7 +21,10 @@ package org.apache.shiro.util;
 import org.apache.shiro.lang.util.StringUtils;
 import org.junit.jupiter.api.Test;
 
+import java.text.ParseException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * @since 0.9
@@ -123,10 +126,8 @@ public class StringUtilsTest {
 
     @Test
     void splitKeyValueEmptyValueThrowsParseException() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.text.ParseException.class,
-                () -> StringUtils.splitKeyValue("key="));
-        org.junit.jupiter.api.Assertions.assertThrows(java.text.ParseException.class,
-                () -> StringUtils.splitKeyValue("key=   "));
+        assertThatThrownBy(() -> StringUtils.splitKeyValue("key=")).isInstanceOf(ParseException.class);
+        assertThatThrownBy(() -> StringUtils.splitKeyValue("key=   ")).isInstanceOf(ParseException.class);
     }
 
 }
