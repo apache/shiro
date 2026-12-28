@@ -89,6 +89,20 @@ public class IniTest {
     }
 
     @Test
+    public void testIsContinuedBackslashOnlyLines() {
+        assertTrue(Ini.Section.isContinued("\\"));
+        assertFalse(Ini.Section.isContinued("\\\\"));
+        assertTrue(Ini.Section.isContinued("\\\\\\"));
+
+        Ini ini = new Ini();
+        ini.load("prop1 = foo \\\n\\\\\nprop2 = bar");
+        Ini.Section section = ini.getSection(Ini.DEFAULT_SECTION_NAME);
+        assertEquals(2, section.size());
+        assertEquals("foo \\\\", section.get("prop1"));
+        assertEquals("bar", section.get("prop2"));
+    }
+
+    @Test
     public void testSplitKeyValue() {
         String test = "Truth Beauty";
         String[] kv = Ini.Section.splitKeyValue(test);
