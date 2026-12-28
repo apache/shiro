@@ -121,4 +121,12 @@ public class StringUtilsTest {
         assertThat(split[3]).isEqualTo("\"game?");
     }
 
+    @Test
+    void splitKeyValueEmptyValueThrowsParseException() {
+        org.junit.jupiter.api.Assertions.assertThrows(java.text.ParseException.class,
+                () -> StringUtils.splitKeyValue("key="));
+        org.junit.jupiter.api.Assertions.assertThrows(java.text.ParseException.class,
+                () -> StringUtils.splitKeyValue("key=   "));
+    }
+
 }
