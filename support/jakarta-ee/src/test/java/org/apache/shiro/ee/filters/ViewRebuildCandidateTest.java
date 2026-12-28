@@ -15,13 +15,19 @@ package org.apache.shiro.ee.filters;
 
 import static jakarta.faces.application.StateManager.STATE_SAVING_METHOD_CLIENT;
 import static jakarta.faces.application.StateManager.STATE_SAVING_METHOD_PARAM_NAME;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.FORM_URL_ENCODED;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.SAME_ORIGIN;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.SEC_FETCH_SITE;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isViewRebuildCandidate;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isFormUrlEncoded;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isSavableForm;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_ANONYMOUS_DISABLED_PARAM;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_DISABLED_PARAM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.shiro.ee.filters.FormResubmitSupport.HttpMethod;
 import org.apache.shiro.subject.Subject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,9 +43,6 @@ import org.mockito.quality.Strictness;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ViewRebuildCandidateTest {
-    private static final String FORM_RESUBMIT_DISABLED_PARAM = "org.apache.shiro.form-resubmit.disabled";
-    private static final String FORM_RESUBMIT_ANONYMOUS_DISABLED_PARAM = "org.apache.shiro.form-resubmit.anonymous.disabled";
-
     @Mock
     private HttpServletRequest request;
     @Mock
@@ -50,9 +53,9 @@ class ViewRebuildCandidateTest {
     @BeforeEach
     void anonymousSameOriginFormPostWithExpiredSession() {
         when(request.getServletContext()).thenReturn(servletContext);
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getContentType()).thenReturn("application/x-www-form-urlencoded; charset=UTF-8");
-        when(request.getHeader("Sec-Fetch-Site")).thenReturn("same-origin");
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
+        when(request.getContentType()).thenReturn(FORM_URL_ENCODED + "; charset=UTF-8");
+        when(request.getHeader(SEC_FETCH_SITE)).thenReturn(SAME_ORIGIN);
         when(request.getRequestedSessionId()).thenReturn("expired-session-id");
         when(subject.isAuthenticated()).thenReturn(false);
         when(subject.isRemembered()).thenReturn(false);
@@ -105,13 +108,13 @@ class ViewRebuildCandidateTest {
 
     @Test
     void getDoesNotAllowViewRebuild() {
-        when(request.getMethod()).thenReturn("GET");
+        when(request.getMethod()).thenReturn(HttpMethod.GET);
         assertThat(isViewRebuildCandidate(subject, request)).isFalse();
     }
 
     @Test
     void crossSitePostDoesNotAllowViewRebuild() {
-        when(request.getHeader("Sec-Fetch-Site")).thenReturn("cross-site");
+        when(request.getHeader(SEC_FETCH_SITE)).thenReturn("cross-site");
         assertThat(isViewRebuildCandidate(subject, request)).isFalse();
     }
 
@@ -129,7 +132,7 @@ class ViewRebuildCandidateTest {
         assertThat(isFormUrlEncoded(request)).isFalse();
         when(request.getContentType()).thenReturn("Application/X-WWW-Form-UrlEncoded");
         assertThat(isFormUrlEncoded(request)).isTrue();
-        when(request.getContentType()).thenReturn(" application/x-www-form-urlencoded ;charset=ISO-8859-1");
+        when(request.getContentType()).thenReturn(" " + FORM_URL_ENCODED + " ;charset=ISO-8859-1");
         assertThat(isFormUrlEncoded(request)).isTrue();
     }
 
@@ -138,11 +141,11 @@ class ViewRebuildCandidateTest {
         assertThat(isSavableForm(request)).isTrue();
         when(request.getContentType()).thenReturn("multipart/form-data; boundary=xyz");
         assertThat(isSavableForm(request)).isFalse();
-        when(request.getContentType()).thenReturn("application/x-www-form-urlencoded");
-        when(request.getMethod()).thenReturn("GET");
+        when(request.getContentType()).thenReturn(FORM_URL_ENCODED);
+        when(request.getMethod()).thenReturn(HttpMethod.GET);
         assertThat(isSavableForm(request)).isFalse();
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getHeader("Sec-Fetch-Site")).thenReturn("cross-site");
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
+        when(request.getHeader(SEC_FETCH_SITE)).thenReturn("cross-site");
         assertThat(isSavableForm(request)).isFalse();
     }
 }
