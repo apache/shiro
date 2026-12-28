@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 
 import static java.lang.Math.pow
+import static org.assertj.core.api.Assertions.assertThatThrownBy
 import static org.junit.jupiter.api.Assertions.assertEquals
 import static org.junit.jupiter.api.Assertions.assertThrows
 import static org.junit.jupiter.api.Assertions.assertTrue
@@ -114,9 +115,8 @@ class BCryptHashTest {
     void testOpenBSDBase64RejectsNonAlphabetAsciiBetweenUpperAndLower() {
         def codec = new OpenBSDBase64.Default()
         ['[', '\\', ']', '^', '_', '`'].each { ch ->
-            assertThrows(IllegalArgumentException.class, { ->
-                codec.decode("AA${ch}A".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))
-            })
+            assertThatThrownBy({ codec.decode("AA${ch}A".getBytes(StandardCharsets.ISO_8859_1)) })
+                    .isInstanceOf(IllegalArgumentException)
         }
     }
 
