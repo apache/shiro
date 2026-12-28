@@ -20,6 +20,7 @@ package org.apache.shiro.config
 
 import org.junit.jupiter.api.Test
 
+import static org.assertj.core.api.BDDAssertions.then
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*
 import static org.junit.jupiter.api.Assertions.*
@@ -90,16 +91,16 @@ public class IniTest {
 
     @Test
     public void testIsContinuedBackslashOnlyLines() {
-        assertTrue(Ini.Section.isContinued("\\"));
-        assertFalse(Ini.Section.isContinued("\\\\"));
-        assertTrue(Ini.Section.isContinued("\\\\\\"));
+        then(Ini.Section.isContinued("\\")).isTrue();
+        then(Ini.Section.isContinued("\\\\")).isFalse();
+        then(Ini.Section.isContinued("\\\\\\")).isTrue();
 
         Ini ini = new Ini();
         ini.load("prop1 = foo \\\n\\\\\nprop2 = bar");
         Ini.Section section = ini.getSection(Ini.DEFAULT_SECTION_NAME);
-        assertEquals(2, section.size());
-        assertEquals("foo \\\\", section.get("prop1"));
-        assertEquals("bar", section.get("prop2"));
+        then(section).hasSize(2);
+        then(section.get("prop1")).isEqualTo("foo \\\\");
+        then(section.get("prop2")).isEqualTo("bar");
     }
 
     @Test
