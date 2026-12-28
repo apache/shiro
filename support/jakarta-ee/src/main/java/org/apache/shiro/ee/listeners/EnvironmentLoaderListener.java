@@ -25,6 +25,7 @@ import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.SessionTrackingMode;
 import jakarta.servlet.annotation.WebListener;
 
+import org.apache.shiro.lang.util.Assert;
 import org.apache.shiro.web.env.EnvironmentLoader;
 import org.apache.shiro.web.env.WebEnvironment;
 import org.omnifaces.util.Faces;
@@ -137,7 +138,10 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
         copyBooleanInitParameter(sce.getServletContext(), FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM);
         Optional.ofNullable(sce.getServletContext().getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM))
                 .map(Integer::valueOf)
-                .ifPresent(maxSize -> sce.getServletContext().setAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM, maxSize));
+                .ifPresent(maxSize -> {
+                    Assert.isTrue(maxSize >= 0, FORM_RESUBMIT_MAX_SIZE_PARAM + " must not be negative");
+                    sce.getServletContext().setAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM, maxSize);
+                });
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_WEB_DISABLE_PRINCIPAL_PARAM);
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_EE_DISABLE_CHAR_ENCODING_PARAM);
         if (sce.getServletContext().getInitParameter(SHIRO_EE_CHAR_ENCODING_PARAM) != null) {
