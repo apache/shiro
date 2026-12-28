@@ -19,13 +19,21 @@
 package org.apache.shiro.web.util;
 
 import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.UnavailableSecurityManagerException;
+import org.apache.shiro.crypto.CryptoException;
+import org.apache.shiro.lang.codec.Base64;
+import org.apache.shiro.lang.util.StringUtils;
+import org.apache.shiro.mgt.AbstractRememberMeManager;
+import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.DefaultSubjectContext;
-import org.apache.shiro.lang.util.StringUtils;
 import org.apache.shiro.web.env.EnvironmentLoader;
 import org.apache.shiro.web.env.WebEnvironment;
 import org.apache.shiro.web.filter.AccessControlFilter;
+import org.apache.shiro.web.servlet.Cookie;
+import org.apache.shiro.web.servlet.SimpleCookie;
+import org.apache.shiro.web.subject.WebSubject;
 import org.owasp.encoder.Encode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +65,12 @@ public final class WebUtils {
     public static final String SERVLET_RESPONSE_KEY = ServletResponse.class.getName() + "_SHIRO_THREAD_CONTEXT_KEY";
 
     public static final String ALLOW_BACKSLASH = "org.apache.shiro.web.ALLOW_BACKSLASH";
+
+    /**
+     * System property that forces {@link #saveRequest(ServletRequest, ServletResponse)} to store the saved request
+     * in the HTTP {@link Session} instead of an encrypted cookie.
+     */
+    public static final String SAVE_REQUEST_IN_SESSION = "org.apache.shiro.web.SAVE_REQUEST_IN_SESSION";
 
     /**
      * {@link org.apache.shiro.session.Session Session} key used to save a request and later restore it,
@@ -95,7 +109,10 @@ public final class WebUtils {
      */
     public static final String DEFAULT_CHARACTER_ENCODING = "ISO-8859-1";
 
+    private static final String SAVED_REQUEST_CLEARED_ATTR = WebUtils.class.getName() + ".SAVED_REQUEST_CLEARED";
+
     private static boolean isAllowBackslash = Boolean.getBoolean(ALLOW_BACKSLASH);
+    private static boolean isSaveRequestInSession = Boolean.getBoolean(SAVE_REQUEST_IN_SESSION);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WebUtils.class);
 
@@ -662,17 +679,84 @@ public final class WebUtils {
         session.setAttribute(SAVED_REQUEST_KEY, savedRequest);
     }
 
+    /**
+     * Saves the incoming request so the user can be redirected back to it after authentication.
+     * <p/>
+     * Unless {@link #SAVE_REQUEST_IN_SESSION} is enabled or no cipher is available on the configured
+     * {@link AbstractRememberMeManager}, the request is stored in an encrypted {@value #SAVED_REQUEST_KEY}
+     * cookie instead of creating a server-side session.
+     *
+     * @param request  the incoming request
+     * @param response the outgoing response
+     */
+    public static void saveRequest(ServletRequest request, ServletResponse response) {
+        if (!isSaveRequestInSession && request instanceof HttpServletRequest httpRequest
+                && response instanceof HttpServletResponse httpResponse) {
+            AbstractRememberMeManager rememberMeManager = getRememberMeManager();
+            if (rememberMeManager != null) {
+                SavedRequest savedRequest = new SavedRequest(httpRequest);
+                String serialized = serializeSavedRequest(savedRequest);
+                if (serialized != null) {
+                    try {
+                        String encrypted = rememberMeManager.getCipherService()
+                                .encrypt(serialized.getBytes(StandardCharsets.UTF_8),
+                                        rememberMeManager.getEncryptionCipherKey())
+                                .toBase64();
+                        httpRequest.removeAttribute(SAVED_REQUEST_CLEARED_ATTR);
+                        Cookie cookie = createSavedRequestCookie();
+                        cookie.setValue(encrypted);
+                        cookie.saveTo(httpRequest, httpResponse);
+                        return;
+                    } catch (RuntimeException e) {
+                        LOGGER.debug("Failed to encrypt saved request cookie, falling back to session", e);
+                    }
+                }
+            }
+        }
+        saveRequest(request);
+    }
+
     public static SavedRequest getAndClearSavedRequest(ServletRequest request) {
+        Subject subject = SecurityUtils.getSubject();
+        ServletResponse response = subject instanceof WebSubject webSubject ? webSubject.getServletResponse() : null;
+        return getAndClearSavedRequest(request, response);
+    }
+
+    /**
+     * Returns the previously saved request and clears it from the cookie (if {@code response} is an
+     * {@link HttpServletResponse}) and any existing {@link Session}.
+     *
+     * @param request  the incoming request
+     * @param response the outgoing response, or {@code null} if unavailable
+     * @return the saved request, or {@code null} if none was found
+     */
+    public static SavedRequest getAndClearSavedRequest(ServletRequest request, ServletResponse response) {
         SavedRequest savedRequest = getSavedRequest(request);
-        if (savedRequest != null) {
-            Subject subject = SecurityUtils.getSubject();
-            Session session = subject.getSession();
+        if (request != null) {
+            request.setAttribute(SAVED_REQUEST_CLEARED_ATTR, Boolean.TRUE);
+        }
+        if (request instanceof HttpServletRequest httpRequest && response instanceof HttpServletResponse httpResponse) {
+            Cookie cookie = createSavedRequestCookie();
+            if (cookie.readValue(httpRequest, httpResponse) != null) {
+                cookie.removeFrom(httpRequest, httpResponse);
+            }
+        }
+        Subject subject = SecurityUtils.getSubject();
+        Session session = subject.getSession(false);
+        if (session != null && session.getAttribute(SAVED_REQUEST_KEY) != null) {
             session.removeAttribute(SAVED_REQUEST_KEY);
         }
         return savedRequest;
     }
 
     public static SavedRequest getSavedRequest(ServletRequest request) {
+        if (!isSaveRequestInSession && request instanceof HttpServletRequest httpRequest
+                && !Boolean.TRUE.equals(httpRequest.getAttribute(SAVED_REQUEST_CLEARED_ATTR))) {
+            SavedRequest cookieRequest = readSavedRequestFromCookie(httpRequest);
+            if (cookieRequest != null) {
+                return cookieRequest;
+            }
+        }
         SavedRequest savedRequest = null;
         Subject subject = SecurityUtils.getSubject();
         Session session = subject.getSession(false);
@@ -680,6 +764,95 @@ public final class WebUtils {
             savedRequest = (SavedRequest) session.getAttribute(SAVED_REQUEST_KEY);
         }
         return savedRequest;
+    }
+
+    private static Cookie createSavedRequestCookie() {
+        SimpleCookie cookie = new SimpleCookie(SAVED_REQUEST_KEY);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
+        return cookie;
+    }
+
+    private static AbstractRememberMeManager getRememberMeManager() {
+        try {
+            org.apache.shiro.mgt.SecurityManager sm = SecurityUtils.getSecurityManager();
+            if (sm instanceof DefaultSecurityManager dsm
+                    && dsm.getRememberMeManager() instanceof AbstractRememberMeManager rmm
+                    && rmm.getCipherService() != null
+                    && rmm.getEncryptionCipherKey() != null) {
+                return rmm;
+            }
+        } catch (UnavailableSecurityManagerException e) {
+            LOGGER.debug("No SecurityManager available to resolve RememberMeManager cipher", e);
+        }
+        return null;
+    }
+
+    private static SavedRequest readSavedRequestFromCookie(HttpServletRequest request) {
+        String encoded = createSavedRequestCookie().readValue(request, null);
+        if (!StringUtils.hasText(encoded)) {
+            return null;
+        }
+        AbstractRememberMeManager rememberMeManager = getRememberMeManager();
+        if (rememberMeManager == null || rememberMeManager.getDecryptionCipherKey() == null) {
+            return null;
+        }
+        try {
+            byte[] decrypted = rememberMeManager.getCipherService()
+                    .decrypt(Base64.decode(encoded), rememberMeManager.getDecryptionCipherKey())
+                    .getClonedBytes();
+            return deserializeSavedRequest(new String(decrypted, StandardCharsets.UTF_8));
+        } catch (CryptoException | IllegalArgumentException e) {
+            LOGGER.debug("Failed to decrypt saved request cookie", e);
+            return null;
+        }
+    }
+
+    private static String serializeSavedRequest(SavedRequest savedRequest) {
+        String method = savedRequest.getMethod();
+        String uri = savedRequest.getRequestURI();
+        if (!StringUtils.hasText(method) || !StringUtils.hasText(uri)
+                || containsLineBreak(method) || containsLineBreak(uri)) {
+            return null;
+        }
+        String query = savedRequest.getQueryString();
+        if (query != null) {
+            if (containsLineBreak(query)) {
+                return null;
+            }
+            return method + "\n" + uri + "\n" + query;
+        }
+        return method + "\n" + uri;
+    }
+
+    private static boolean containsLineBreak(String value) {
+        return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+    }
+
+    private static SavedRequest deserializeSavedRequest(String payload) {
+        if (!StringUtils.hasText(payload)) {
+            return null;
+        }
+        int firstNewline = payload.indexOf('\n');
+        if (firstNewline < 0) {
+            int queryIdx = payload.indexOf('?');
+            String uri = queryIdx >= 0 ? payload.substring(0, queryIdx) : payload;
+            String query = queryIdx >= 0 ? payload.substring(queryIdx + 1) : null;
+            return isSafeRelativeUri(uri) ? new SavedRequest(AccessControlFilter.GET_METHOD, uri, query) : null;
+        }
+        String method = payload.substring(0, firstNewline);
+        String rest = payload.substring(firstNewline + 1);
+        int secondNewline = rest.indexOf('\n');
+        String uri = secondNewline >= 0 ? rest.substring(0, secondNewline) : rest;
+        String query = secondNewline >= 0 ? rest.substring(secondNewline + 1) : null;
+        return StringUtils.hasText(method) && isSafeRelativeUri(uri) ? new SavedRequest(method, uri, query) : null;
+    }
+
+    private static boolean isSafeRelativeUri(String uri) {
+        if (uri == null || !uri.startsWith("/") || uri.startsWith("//")) {
+            return false;
+        }
+        return uri.indexOf('\\') < 0 && !containsLineBreak(uri);
     }
 
     /**
@@ -705,7 +878,7 @@ public final class WebUtils {
             throws IOException {
         String successUrl = null;
         boolean contextRelative = true;
-        SavedRequest savedRequest = WebUtils.getAndClearSavedRequest(request);
+        SavedRequest savedRequest = WebUtils.getAndClearSavedRequest(request, response);
         if (savedRequest != null && savedRequest.getMethod().equalsIgnoreCase(AccessControlFilter.GET_METHOD)) {
             successUrl = savedRequest.getRequestUrl();
             contextRelative = false;
@@ -729,12 +902,24 @@ public final class WebUtils {
     }
 
     /**
+     * Returns whether {@link #saveRequest(ServletRequest, ServletResponse)} stores the saved request in the
+     * {@link Session} instead of an encrypted cookie.
+     *
+     * @return {@code true} if {@value #SAVE_REQUEST_IN_SESSION} is enabled
+     */
+    public static boolean isSaveRequestInSession() {
+        return isSaveRequestInSession;
+    }
+
+    /**
      * Reload System properties.
      * If relevant system property is modified ,this method needs to be called to take effect.
-     * There is a property <code>org.apache.shiro.web.ALLOW_BACKSLASH</code> that needs attention.
+     * There are properties <code>org.apache.shiro.web.ALLOW_BACKSLASH</code> and
+     * <code>org.apache.shiro.web.SAVE_REQUEST_IN_SESSION</code> that need attention.
      */
     public static void reloadSystemProperties() {
         isAllowBackslash = Boolean.getBoolean(ALLOW_BACKSLASH);
+        isSaveRequestInSession = Boolean.getBoolean(SAVE_REQUEST_IN_SESSION);
     }
 
 }

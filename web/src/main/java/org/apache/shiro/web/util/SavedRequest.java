@@ -46,6 +46,19 @@ public class SavedRequest implements Serializable {
         this.requestURI = request.getRequestURI();
     }
 
+    /**
+     * Constructs a new instance from explicit HTTP request components.
+     *
+     * @param method      the HTTP method.
+     * @param requestURI  the request URI.
+     * @param queryString the query string, or {@code null}.
+     */
+    public SavedRequest(String method, String requestURI, String queryString) {
+        this.method = method;
+        this.requestURI = requestURI;
+        this.queryString = queryString;
+    }
+
     public String getMethod() {
         return method;
     }
