@@ -20,15 +20,21 @@ import static org.apache.shiro.ee.filters.FormResubmitSupport.hasSavedFormData;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isFormDataDiscarded;
 import static org.apache.shiro.ee.filters.Forms.DISCARD_FORM_DATA_PARAMETER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import java.io.BufferedReader;
+import java.io.StringReader;
 import java.util.UUID;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.cache.MemoryConstrainedCacheManager;
+import org.apache.shiro.ee.listeners.EnvironmentLoaderListener;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.web.mgt.CookieRememberMeManager;
@@ -49,6 +55,8 @@ import org.mockito.quality.Strictness;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class SavedFormDataTest {
+    private static final int SMALL_FORM_SIZE = 100;
+
     @Mock
     private HttpServletRequest request;
     @Mock
@@ -148,5 +156,66 @@ class SavedFormDataTest {
         assertThat(saved.getPath()).isEqualTo("/");
         assertThat(deleted.getPath()).isEqualTo(saved.getPath());
         verify(response).sendRedirect("/admin/");
+    }
+
+    private String unauthenticatedPost(int size) throws Exception {
+        String formData = "a=" + "x".repeat(size - "a=".length());
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getContentType()).thenReturn("application/x-www-form-urlencoded");
+        when(request.getHeader("Sec-Fetch-Site")).thenReturn("same-origin");
+        when(request.getContextPath()).thenReturn("");
+        when(servletContext.getContextPath()).thenReturn("");
+        when(request.getContentLengthLong()).thenReturn(-1L);
+        when(request.getReader()).thenReturn(new BufferedReader(new StringReader(formData)));
+        return formData;
+    }
+
+    private void assertNotSaved() throws Exception {
+        assertThat(securityManager.getCacheManager().getCache(FORM_DATA_CACHE).size()).isZero();
+        verify(response, never()).addCookie(any());
+        verify(response).sendRedirect(startsWith("/login"));
+    }
+
+    @Test
+    void formDataUpToTheLimitIsSaved() throws Exception {
+        String formData = unauthenticatedPost(EnvironmentLoaderListener.getFormResubmitMaxSize(servletContext));
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        assertThat(securityManager.getCacheManager().getCache(FORM_DATA_CACHE).values()).containsExactly(formData);
+        verify(response).addCookie(any());
+        verify(response).sendRedirect(startsWith("/login"));
+    }
+
+    @Test
+    void formDataOverTheLimitIsNotSaved() throws Exception {
+        unauthenticatedPost(EnvironmentLoaderListener.getFormResubmitMaxSize(servletContext) + 1);
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        assertNotSaved();
+    }
+
+    @Test
+    void formDataOverTheConfiguredLimitIsNotSaved() throws Exception {
+        when(servletContext.getAttribute("org.apache.shiro.form-resubmit.max-size")).thenReturn(SMALL_FORM_SIZE - 1);
+        unauthenticatedPost(SMALL_FORM_SIZE);
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        assertNotSaved();
+    }
+
+    @Test
+    void contentLengthOverTheLimitIsNotRead() throws Exception {
+        int size = EnvironmentLoaderListener.getFormResubmitMaxSize(servletContext) + 1;
+        unauthenticatedPost(size);
+        when(request.getContentLengthLong()).thenReturn((long) size);
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        verify(request, never()).getReader();
+        assertNotSaved();
+    }
+
+    @Test
+    void formDataIsNotReadWithoutCacheManager() throws Exception {
+        unauthenticatedPost(SMALL_FORM_SIZE);
+        securityManager.setCacheManager(null);
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        verify(request, never()).getReader();
+        verify(response).sendRedirect(startsWith("/login"));
     }
 }

@@ -91,6 +91,10 @@ of applied to the login response, preserving its session cookies.
 Saved form data is decoded with the request's character encoding, falling back
 to the servlet context's and then UTF-8.
 
+A form larger than 256 KB is not saved, and the user is only sent to the login
+page. Set the `org.apache.shiro.form-resubmit.max-size` context parameter to
+change this limit, in bytes.
+
 A Faces Ajax request with an expired server-side view stays an Ajax request and
 continues through the normal lifecycle without a full page refresh. The rebuilt
 view renders the whole view (`@all`) by default, which resynchronizes the page

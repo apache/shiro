@@ -28,6 +28,7 @@ import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.deleteCooki
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.getCookieAge;
 import org.apache.shiro.crypto.CryptoException;
 import org.apache.shiro.ee.filters.Forms.FallbackPredicate;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.getFormResubmitMaxSize;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isAnonymousFormResubmitDisabled;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isFormResubmitDisabled;
 import java.io.IOException;
@@ -96,6 +97,7 @@ public class FormResubmitSupport {
     private static final String FACES_BEHAVIOR_PREFIX = "jakarta.faces.behavior.";
     private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
     private static final String UNLOAD_EVENT = "unload";
+    private static final int READ_BUFFER_LENGTH = 8192;
 
     static class HttpMethod {
         static final String GET = "GET";
@@ -116,10 +118,11 @@ public class FormResubmitSupport {
 
     static void savePostDataForResubmit(HttpServletRequest request, HttpServletResponse response, @NonNull String loginUrl) {
         if (isSavableForm(request) && isSecurityManagerTypeOf(getSecurityManager(), DefaultSecurityManager.class)) {
-            String postData = getPostData(request);
             var cacheKey = UUID.randomUUID();
             DefaultSecurityManager dsm = getSecurityManager(DefaultSecurityManager.class);
-            if (dsm.getCacheManager() != null) {
+            int maxSize = getFormResubmitMaxSize(request.getServletContext());
+            String postData = dsm.getCacheManager() != null ? getPostData(request, maxSize) : null;
+            if (postData != null) {
                 var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
                 var rememberMeManager = getRememberMeManager();
                 if (rememberMeManager != null && rememberMeManager.getCipherService() != null) {
@@ -132,6 +135,8 @@ public class FormResubmitSupport {
                 }
                 addCookie(response, request.getServletContext(), SHIRO_FORM_DATA_KEY,
                         cacheKey.toString(), getCookieAge(request, dsm), true);
+            } else if (dsm.getCacheManager() != null) {
+                log.warn("Form data is larger than {} bytes, not saved", maxSize);
             } else {
                 log.warn("Shiro Cache manager is not configured, cannot store form data");
             }
@@ -186,8 +191,20 @@ public class FormResubmitSupport {
     }
 
     @SneakyThrows(IOException.class)
-    static String getPostData(ServletRequest request) {
-        return request.getReader().lines().collect(Collectors.joining());
+    static String getPostData(ServletRequest request, int maxSize) {
+        if (request.getContentLengthLong() > maxSize) {
+            return null;
+        }
+        var reader = request.getReader();
+        var postData = new StringBuilder();
+        char[] buffer = new char[READ_BUFFER_LENGTH];
+        for (int count = reader.read(buffer); count != -1; count = reader.read(buffer)) {
+            if (postData.length() + count > maxSize) {
+                return null;
+            }
+            postData.append(buffer, 0, count);
+        }
+        return postData.toString().lines().collect(Collectors.joining());
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {

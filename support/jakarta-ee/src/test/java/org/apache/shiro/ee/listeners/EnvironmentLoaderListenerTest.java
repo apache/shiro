@@ -28,6 +28,7 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.omnifaces.util.Faces;
 
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_MAX_SIZE_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_DISABLE_SECURE_SESSION_COOKIE_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM;
@@ -38,6 +39,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class EnvironmentLoaderListenerTest {
+    private static final int MAX_SIZE = 1000;
+
     @Mock
     private ServletContext context;
     @Mock
@@ -113,6 +116,16 @@ class EnvironmentLoaderListenerTest {
         listener.contextInitialized(new ServletContextEvent(context));
 
         verify(context).setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE, SessionTrackingMode.URL));
+    }
+
+    @Test
+    void formResubmitMaxSizeCanBeConfigured() {
+        lenient().when(context.getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM)).thenReturn(String.valueOf(MAX_SIZE));
+        when(context.getSessionCookieConfig()).thenReturn(cookieConfig);
+
+        listener.contextInitialized(new ServletContextEvent(context));
+
+        verify(context).setAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM, MAX_SIZE);
     }
 
     private void assertSecureCookieEnforced() {

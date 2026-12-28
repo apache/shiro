@@ -41,6 +41,8 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
     static final String SHIRO_EE_DISABLE_SECURE_SESSION_COOKIE_PARAM =
             "org.apache.shiro.ee.secure-session-cookie.disabled";
     static final String SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM = "org.apache.shiro.ee.enable-url-session-tracking";
+    static final String FORM_RESUBMIT_MAX_SIZE_PARAM = "org.apache.shiro.form-resubmit.max-size";
+    private static final int DEFAULT_FORM_RESUBMIT_MAX_SIZE = 256 * 1024;
     private static final String SHIRO_EE_DISABLED_PARAM = "org.apache.shiro.ee.disabled";
     private static final String SHIRO_EE_REDIRECT_DISABLED_PARAM = "org.apache.shiro.ee.redirect.disabled";
     private static final String SHIRO_EE_X_FORWARDED_PROTO_DISABLED_PARAM = "org.apache.shiro.ee.x-forwarded-proto.disabled";
@@ -95,6 +97,11 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
         return Boolean.TRUE.equals(ctx.getAttribute(FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM));
     }
 
+    public static int getFormResubmitMaxSize(ServletContext ctx) {
+        Integer maxSize = (Integer) ctx.getAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM);
+        return maxSize != null ? maxSize : DEFAULT_FORM_RESUBMIT_MAX_SIZE;
+    }
+
     public static boolean isServletNoPrincipal(ServletContext ctx) {
         return Boolean.TRUE.equals(ctx.getAttribute(SHIRO_WEB_DISABLE_PRINCIPAL_PARAM));
     }
@@ -124,6 +131,10 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
             sce.getServletContext().setAttribute(FORM_RESUBMIT_SECURE_COOKIES, Boolean.FALSE);
         }
         copyBooleanInitParameter(sce.getServletContext(), FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM);
+        if (sce.getServletContext().getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM) != null) {
+            sce.getServletContext().setAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM,
+                    Integer.valueOf(sce.getServletContext().getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM)));
+        }
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_WEB_DISABLE_PRINCIPAL_PARAM);
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_EE_DISABLE_CHAR_ENCODING_PARAM);
         if (sce.getServletContext().getInitParameter(SHIRO_EE_CHAR_ENCODING_PARAM) != null) {
