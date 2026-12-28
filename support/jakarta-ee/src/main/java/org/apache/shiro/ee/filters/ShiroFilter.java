@@ -139,7 +139,9 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
 
     private static class WrappedResponse extends HttpServletResponseWrapper {
         private final ServletRequest request;
-        private final @Delegate(types = Redirects.class) HttpServletResponse redirects;
+        @Getter(value = AccessLevel.PRIVATE, lazy = true)
+        @Delegate(types = Redirects.class)
+        private final HttpServletResponse redirects = createRedirects();
 
         @SuppressWarnings("unused")
         private interface Redirects {
@@ -152,7 +154,10 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
         WrappedResponse(HttpServletResponse response, ServletRequest request) {
             super(response);
             this.request = request;
-            redirects = (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
+        }
+
+        private HttpServletResponse createRedirects() {
+            return (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
                     new Class<?>[] {HttpServletResponse.class}, (proxy, method, args) -> {
                         args[0] = withRequestDomain((String) args[0]);
                         return MethodHandles.publicLookup().unreflect(method).bindTo(getResponse()).invokeWithArguments(args);
