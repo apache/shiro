@@ -22,9 +22,9 @@
     <!-- Shiro core features -->
     <feature name="shiro-core" version="${project.version}">
         <feature prerequisite="true" version="[1,2)">spifly</feature>
-        <bundle dependency="true">mvn:commons-beanutils/commons-beanutils/${commons.beanutils.version}</bundle>
-        <bundle dependency="true">mvn:org.apache.commons/commons-configuration2/${commons.configuration2.version}</bundle>
-        <bundle dependency="true">mvn:commons-collections/commons-collections/${commons.collection.version}</bundle>
+        <bundle dependency="true">mvn:org.apache.commons/commons-beanutils2/${commons.beanutils.version}</bundle>
+        <bundle dependency="true">mvn:org.apache.commons/commons-collections4/${commons.collection.version}</bundle>
+        <bundle dependency="true">mvn:org.apache.commons/commons-lang3/${commons.lang3.version}</bundle>
         <bundle dependency="true">mvn:org.apache.commons/commons-text/${commons.text.version}</bundle>
         <bundle>mvn:org.apache.shiro/shiro-lang/${project.version}</bundle>
         <bundle>mvn:org.apache.shiro/shiro-cache/${project.version}</bundle>

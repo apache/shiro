@@ -95,13 +95,12 @@
         <!-- Don't change this version without also changing the shiro-aspect and shiro-features
              modules' OSGi metadata: -->
         <aspectj.version>1.9.27</aspectj.version>
-        <commons.beanutils.version>1.11.0</commons.beanutils.version>
+        <commons.beanutils.version>2.0.0-M2</commons.beanutils.version>
         <commons.cli.version>1.11.0</commons.cli.version>
-        <commons.collection.version>3.2.2</commons.collection.version>
-        <commons.configuration2.version>2.15.1</commons.configuration2.version>
+        <commons.collection.version>4.5.0</commons.collection.version>
         <commons.lang3.version>3.22.0</commons.lang3.version>
         <commons.logging.version>1.4.0</commons.logging.version>
-        <commons.text.version>1.8</commons.text.version>
+        <commons.text.version>1.15.0</commons.text.version>
         <hsqldb.version>2.7.4</hsqldb.version>
         <jcache.api.version>1.1.1</jcache.api.version>
         <javaVersion>17</javaVersion>
@@ -493,6 +492,7 @@
                             <excludes>
                                 <exclude>org.apache.shiro.subject.SimplePrincipalMap</exclude>
                                 <exclude>org.apache.shiro.cdi.ShiroSecurityInterceptor</exclude>
+                                <exclude>org.apache.shiro.config.ogdl.CommonsInterpolator#getConfigurationInterpolator()</exclude>
                             </excludes>
                         </parameter>
                     </configuration>
@@ -1100,14 +1100,8 @@
             <dependency>
                 <!-- optional dep for the reflection builder -->
                 <groupId>org.apache.commons</groupId>
-                <artifactId>commons-configuration2</artifactId>
-                <version>${commons.configuration2.version}</version>
-                <exclusions>
-                    <exclusion>
-                        <groupId>commons-logging</groupId>
-                        <artifactId>commons-logging</artifactId>
-                    </exclusion>
-                </exclusions>
+                <artifactId>commons-text</artifactId>
+                <version>${commons.text.version}</version>
             </dependency>
 
             <dependency>
@@ -1205,8 +1199,8 @@
                 <scope>test</scope>
             </dependency>
             <dependency>
-                <groupId>commons-beanutils</groupId>
-                <artifactId>commons-beanutils</artifactId>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-beanutils2</artifactId>
                 <version>${commons.beanutils.version}</version>
                 <exclusions>
                     <exclusion>
