@@ -45,6 +45,24 @@
         <bundle>mvn:org.apache.shiro/shiro-web/${project.version}</bundle>
     </feature>
 
+    <!-- optional configuration file formats -->
+    <feature name="shiro-config-yaml" version="${project.version}">
+        <feature version="${project.version}">shiro-core</feature>
+        <bundle>mvn:org.snakeyaml/snakeyaml-engine/${snakeyaml.engine.version}</bundle>
+    </feature>
+
+    <feature name="shiro-config-toml" version="${project.version}">
+        <feature version="${project.version}">shiro-core</feature>
+        <!-- tomlj has no OSGi metadata -->
+        <bundle>wrap:mvn:org.tomlj/tomlj/${tomlj.version}$Bundle-SymbolicName=org.tomlj&amp;Bundle-Version=${tomlj.version}&amp;Export-Package=org.tomlj.*;version=${tomlj.version}</bundle>
+    </feature>
+
+    <feature name="shiro-config-json" version="${project.version}">
+        <feature version="${project.version}">shiro-core</feature>
+        <bundle>mvn:jakarta.json/jakarta.json-api/2.1.3</bundle>
+        <bundle>mvn:org.eclipse.parsson/parsson/${parsson.version}</bundle>
+    </feature>
+
     <!-- 3rd party support -->
     <feature name="shiro-aspectj" version="${project.version}">
         <feature version="${project.version}">shiro-core</feature>

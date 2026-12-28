@@ -19,6 +19,7 @@
 package org.apache.shiro.web.env;
 
 import org.apache.shiro.config.ConfigurationException;
+import org.apache.shiro.config.ConfigurationFormats;
 import org.apache.shiro.config.Ini;
 import org.apache.shiro.ini.IniFactorySupport;
 import org.apache.shiro.lang.io.ResourceUtils;
@@ -40,6 +41,7 @@ import jakarta.servlet.ServletContext;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -339,16 +341,18 @@ public class IniWebEnvironment extends ResourceBasedWebEnvironment implements In
     }
 
     /**
-     * Returns an array with two elements, {@code /WEB-INF/shiro.ini} and {@code classpath:shiro.ini}.
+     * Returns {@code /WEB-INF/shiro.ini} and {@code classpath:shiro.ini}, followed by the same two locations
+     * for every other {@link ConfigurationFormats#extensions() available format}, such as
+     * {@code /WEB-INF/shiro.yaml}.
      *
-     * @return an array with two elements, {@code /WEB-INF/shiro.ini} and {@code classpath:shiro.ini}.
+     * @return the locations to look for configuration in when none are specified.
      */
     @SuppressWarnings("deprecation")
     protected String[] getDefaultConfigLocations() {
-        return new String[] {
+        return ConfigurationFormats.defaultLocations(List.of(
                 DEFAULT_WEB_INI_RESOURCE_PATH,
                 IniFactorySupport.DEFAULT_INI_RESOURCE_PATH
-        };
+        )).toArray(String[]::new);
     }
 
     /**
@@ -388,8 +392,7 @@ public class IniWebEnvironment extends ResourceBasedWebEnvironment implements In
                 }
             }
             if (is != null) {
-                ini = new Ini();
-                ini.load(is);
+                ini = ConfigurationFormats.load(path, is);
             } else {
                 if (required) {
                     throw new ConfigurationException("Unable to load resource path '" + path + "'");
