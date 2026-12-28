@@ -410,7 +410,8 @@ public class DefaultLdapRealm extends AuthorizingRealm {
             throws NamingException {
         // copy, so that clearing the token does not alter the returned (and possibly cached) info
         return new SimpleAuthenticationInfo(token.getPrincipal(),
-                token.getCredentials() instanceof char[] chars ? chars.clone() : token.getCredentials(), getName());
+                token.getCredentials() instanceof char[] chars ? chars.clone()
+                : token.getCredentials() instanceof byte[] bytes ? bytes.clone() : token.getCredentials(), getName());
     }
 
 
