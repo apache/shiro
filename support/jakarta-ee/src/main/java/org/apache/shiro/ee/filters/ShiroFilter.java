@@ -155,7 +155,7 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
             redirects = (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
                     new Class<?>[] {HttpServletResponse.class}, (proxy, method, args) -> {
                         args[0] = withRequestDomain((String) args[0]);
-                        return MethodHandles.publicLookup().unreflect(method).bindTo(response).invokeWithArguments(args);
+                        return MethodHandles.publicLookup().unreflect(method).bindTo(getResponse()).invokeWithArguments(args);
                     });
         }
 
