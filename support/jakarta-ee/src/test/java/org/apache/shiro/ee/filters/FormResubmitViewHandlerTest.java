@@ -42,6 +42,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM;
 
 @ExtendWith(MockitoExtension.class)
 class FormResubmitViewHandlerTest {
@@ -113,7 +114,7 @@ class FormResubmitViewHandlerTest {
         when(request.getAttribute(FormResubmitSupport.REBUILD_EXPIRED_VIEW)).thenReturn(Boolean.TRUE);
         when(context.getPartialViewContext()).thenReturn(partialViewContext);
         when(partialViewContext.isAjaxRequest()).thenReturn(true);
-        when(servletContext.getAttribute("org.apache.shiro.form-resubmit.ajax-render-all.disabled"))
+        when(servletContext.getAttribute(FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM))
                 .thenReturn(Boolean.TRUE);
         components.when(() -> ComponentsLocal.buildView(context, VIEW_ID)).thenReturn(view);
 

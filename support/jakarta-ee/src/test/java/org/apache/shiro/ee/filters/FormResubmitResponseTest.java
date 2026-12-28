@@ -35,6 +35,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import org.mockito.junit.jupiter.MockitoExtension;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.HttpHeaderConstants.LOCATION;
 
 /**
  * Replayed responses are captured and only applied to the browser on demand
@@ -97,10 +98,10 @@ class FormResubmitResponseTest {
         response.sendRedirect("/d", HttpServletResponse.SC_MOVED_PERMANENTLY, false);
         assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_MOVED_PERMANENTLY);
         response.applyTo(browser);
-        verify(browser).setHeader("Location", "/a");
-        verify(browser).setHeader("Location", "/b");
-        verify(browser).setHeader("Location", "/c");
-        verify(browser).setHeader("Location", "/d");
+        verify(browser).setHeader(LOCATION, "/a");
+        verify(browser).setHeader(LOCATION, "/b");
+        verify(browser).setHeader(LOCATION, "/c");
+        verify(browser).setHeader(LOCATION, "/d");
         verify(browser, never()).sendRedirect(anyString());
         verify(browser, never()).sendRedirect(anyString(), anyInt(), any(Boolean.class));
     }
