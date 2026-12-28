@@ -110,4 +110,14 @@ class BCryptHashTest {
         }
     }
 
+    @Test
+    void testOpenBSDBase64RejectsNonAlphabetAsciiBetweenUpperAndLower() {
+        def codec = new OpenBSDBase64.Default()
+        ['[', '\\', ']', '^', '_', '`'].each { ch ->
+            assertThrows(IllegalArgumentException.class, { ->
+                codec.decode("AA${ch}A".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))
+            })
+        }
+    }
+
 }
