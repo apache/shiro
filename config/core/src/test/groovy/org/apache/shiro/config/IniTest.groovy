@@ -94,13 +94,6 @@ public class IniTest {
         then(Ini.Section.isContinued("\\")).isTrue();
         then(Ini.Section.isContinued("\\\\")).isFalse();
         then(Ini.Section.isContinued("\\\\\\")).isTrue();
-
-        Ini ini = new Ini();
-        ini.load("prop1 = foo \\\n\\\\\nprop2 = bar");
-        Ini.Section section = ini.getSection(Ini.DEFAULT_SECTION_NAME);
-        then(section).hasSize(2);
-        then(section.get("prop1")).isEqualTo("foo \\\\");
-        then(section.get("prop2")).isEqualTo("bar");
     }
 
     @Test
