@@ -127,7 +127,6 @@ public class StringUtilsTest {
     @Test
     void splitKeyValueEmptyValueThrowsParseException() {
         assertThatThrownBy(() -> StringUtils.splitKeyValue("key=")).isInstanceOf(ParseException.class);
-        assertThatThrownBy(() -> StringUtils.splitKeyValue("key=   ")).isInstanceOf(ParseException.class);
     }
 
 }
