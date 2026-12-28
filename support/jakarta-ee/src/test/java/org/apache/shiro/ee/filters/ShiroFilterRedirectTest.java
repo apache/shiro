@@ -16,6 +16,8 @@ package org.apache.shiro.ee.filters;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.shiro.web.mgt.WebSecurityManager;
+import org.apache.shiro.web.servlet.ShiroHttpServletResponse;
 import org.apache.shiro.web.util.WebUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +42,8 @@ class ShiroFilterRedirectTest {
     private HttpServletResponse response;
     @Mock
     private ServletContext servletContext;
+    @Mock
+    private WebSecurityManager securityManager;
 
     private final ShiroFilter filter = new ShiroFilter();
     private HttpServletResponse wrapped;
@@ -46,6 +51,7 @@ class ShiroFilterRedirectTest {
     @BeforeEach
     void setUp() {
         when(request.getServletContext()).thenReturn(servletContext);
+        filter.setSecurityManager(securityManager);
         wrapped = WebUtils.toHttp(filter.prepareServletResponse(request, response, null));
     }
 
@@ -78,5 +84,12 @@ class ShiroFilterRedirectTest {
         when(servletContext.getAttribute("org.apache.shiro.ee.redirect.disabled")).thenReturn(Boolean.TRUE);
         wrapped.sendRedirect("/app/login");
         verify(response).sendRedirect("/app/login");
+    }
+
+    @Test
+    void nativeSessionsKeepShiroResponse() {
+        var shiroRequest = filter.wrapServletRequest(request);
+        assertThat(filter.prepareServletResponse(shiroRequest, response, null))
+                .extracting("response").isInstanceOf(ShiroHttpServletResponse.class);
     }
 }

@@ -139,8 +139,8 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
 
     private static class WrappedResponse extends HttpServletResponseWrapper {
         private final ServletRequest request;
-        @Getter(value = AccessLevel.PRIVATE, lazy = true)
         @Delegate(types = Redirects.class)
+        @Getter(value = AccessLevel.PRIVATE, lazy = true)
         private final HttpServletResponse redirects = createRedirects();
 
         @SuppressWarnings("unused")
@@ -218,7 +218,7 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
         if (isShiroEEDisabled(request.getServletContext()) || !(request instanceof HttpServletRequest)) {
             return super.prepareServletResponse(request, response, chain);
         } else {
-            return new WrappedResponse(WebUtils.toHttp(response), request);
+            return new WrappedResponse(WebUtils.toHttp(super.prepareServletResponse(request, response, chain)), request);
         }
     }
 
