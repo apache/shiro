@@ -48,27 +48,18 @@ public class ShiroScopeContext implements AlterableContext, Serializable {
     private final boolean isViewScoped;
 
     public static final class SessionScopeContext extends ShiroScopeContext {
-        @Serial
-        private static final long serialVersionUID = 1L;
-
         public SessionScopeContext() {
             super(ShiroSessionScoped.class, SessionScoped.class);
         }
     }
 
     public static final class FacesViewScopeContext extends ShiroScopeContext {
-        @Serial
-        private static final long serialVersionUID = 1L;
-
         public FacesViewScopeContext() {
             super(ShiroFacesViewScoped.class, jakarta.faces.view.ViewScoped.class);
         }
     }
 
     public static final class OmniViewScopeContext extends ShiroScopeContext {
-        @Serial
-        private static final long serialVersionUID = 1L;
-
         public OmniViewScopeContext() {
             super(ShiroOmniViewScoped.class, org.omnifaces.cdi.ViewScoped.class);
         }

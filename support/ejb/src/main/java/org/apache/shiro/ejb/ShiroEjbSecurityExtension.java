@@ -16,10 +16,9 @@ package org.apache.shiro.ejb;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Stateful;
 import jakarta.ejb.Stateless;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.spi.Extension;
-import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
-import jakarta.enterprise.inject.spi.WithAnnotations;
+import jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension;
+import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
+import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
 
 import org.apache.shiro.cdi.ShiroSecurityExtension;
 
@@ -27,13 +26,14 @@ import org.apache.shiro.cdi.ShiroSecurityExtension;
  * Secures EJBs whose superclass or interface carries an authorization annotation.
  * <p>
  * EJBs that are annotated themselves are already handled by {@link ShiroSecurityExtension}.
- * Session beans are not scoped or stereotyped, so the inherited-security observer
+ * Session beans are not scoped or stereotyped, so the inherited-security enhancement
  * of that extension never sees them. This extension applies the same rule to them.
  * Message-driven beans are excluded on purpose: no Subject is bound on the container's listener thread.
  */
-public class ShiroEjbSecurityExtension implements Extension {
-    public <T> void addInheritedSecurity(@Observes @WithAnnotations({
-            Stateless.class, Stateful.class, Singleton.class}) ProcessAnnotatedType<T> pat) {
-        ShiroSecurityExtension.applyInheritedSecurity(pat);
+public class ShiroEjbSecurityExtension implements BuildCompatibleExtension {
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = {
+            Stateless.class, Stateful.class, Singleton.class})
+    public void addInheritedSecurity(ClassConfig classConfig) {
+        ShiroSecurityExtension.applyInheritedSecurity(classConfig);
     }
 }

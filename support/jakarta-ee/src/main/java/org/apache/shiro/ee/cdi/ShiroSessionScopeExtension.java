@@ -21,14 +21,12 @@ import jakarta.enterprise.inject.build.compatible.spi.Discovery;
 import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
 import jakarta.enterprise.inject.build.compatible.spi.MetaAnnotations;
 
-import org.apache.shiro.cdi.ShiroSecurityExtension.ShiroSecureAnnotated;
+import org.apache.shiro.cdi.ShiroSecureAnnotation;
 
 /**
  * Entry point for Shiro Session scope CDI build-compatible extension.
  */
 public class ShiroSessionScopeExtension implements BuildCompatibleExtension {
-    private static final Annotation SHIRO_SECURE = ShiroSecureAnnotated.class.getDeclaredAnnotations()[0];
-
     @Discovery
     public void registerContexts(MetaAnnotations metaAnnotations) {
         metaAnnotations.addContext(ShiroSessionScoped.class, true, ShiroScopeContext.SessionScopeContext.class);
@@ -57,7 +55,7 @@ public class ShiroSessionScopeExtension implements BuildCompatibleExtension {
         if (classConfig.info().hasAnnotation(fromScope)) {
             classConfig.removeAnnotation(annotation -> annotation.name().equals(fromScope.getName()))
                     .addAnnotation(toScope)
-                    .addAnnotation(SHIRO_SECURE);
+                    .addAnnotation(ShiroSecureAnnotation.class);
         }
     }
 }

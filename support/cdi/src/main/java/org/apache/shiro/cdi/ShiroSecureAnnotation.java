@@ -32,5 +32,5 @@ import jakarta.interceptor.InterceptorBinding;
 @InterceptorBinding
 @Target({TYPE, METHOD})
 @Retention(RUNTIME)
-@interface ShiroSecureAnnotation {
+public @interface ShiroSecureAnnotation {
 }
