@@ -314,7 +314,7 @@ public final class StringUtils {
 
         split[0] = clean(split[0]);
         split[1] = clean(split[1]);
-        if (split[1].startsWith("=")) {
+        if (split[1] != null && split[1].startsWith("=")) {
             //they used spaces followed by an equals followed by zero or more spaces to split the key/value pair, so
             //remove the equals sign to result in only the key and values in the
             split[1] = clean(split[1].substring(1));
