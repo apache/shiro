@@ -18,59 +18,24 @@
  */
 package org.apache.shiro.web.filter.authc;
 
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.BearerToken;
 
 /**
  * {@link HttpAuthenticationScheme} implementation for HTTP Bearer token authentication.
  *
- * @since 2.1
+ * @since 3.1.0
  */
-public class BearerHttpAuthenticationScheme implements HttpAuthenticationScheme {
+public class BearerHttpAuthenticationScheme extends AbstractHttpAuthenticationScheme {
 
     private static final String BEARER = "Bearer";
 
-    private String name = BEARER;
-
-    @Override
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the HTTP Bearer scheme name used for header matching and challenges.
-     *
-     * @param name the scheme name (defaults to {@code Bearer})
-     */
-    public void setName(String name) {
-        this.name = name;
+    public BearerHttpAuthenticationScheme() {
+        super(BEARER);
     }
 
     @Override
-    public boolean supports(String authzHeader) {
-        if (authzHeader == null || name == null) {
-            return false;
-        }
-        String[] tokens = authzHeader.trim().split("\\s+", 2);
-        return tokens.length > 0 && tokens[0].equalsIgnoreCase(name);
-    }
-
-    @Override
-    public AuthenticationToken createToken(String authzHeader, ServletRequest request, ServletResponse response) {
-        String host = request != null ? request.getRemoteHost() : null;
-        if (authzHeader == null || authzHeader.isEmpty()) {
-            return new BearerToken("", host);
-        }
-
-        String[] authTokens = authzHeader.trim().split("\\s+", 2);
-        String token = authTokens.length >= 2 && authTokens[1] != null ? authTokens[1] : "";
-        return new BearerToken(token, host);
-    }
-
-    @Override
-    public String getChallengeHeaderValue(String applicationName) {
-        return getName() + " realm=\"" + applicationName + "\"";
+    protected AuthenticationToken createToken(String credentials, boolean rememberMe, String host) {
+        return new BearerToken(credentials, host);
     }
 }

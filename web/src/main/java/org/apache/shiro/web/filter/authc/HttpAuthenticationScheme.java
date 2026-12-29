@@ -27,7 +27,7 @@ import org.apache.shiro.authc.AuthenticationToken;
  * incoming {@code Authorization} headers, build {@link AuthenticationToken}s, and format
  * {@code WWW-Authenticate} challenge headers.
  *
- * @since 2.1
+ * @since 3.1.0
  */
 public interface HttpAuthenticationScheme {
 
@@ -53,9 +53,12 @@ public interface HttpAuthenticationScheme {
      * @param authzHeader the raw {@code Authorization} header value, may be {@code null}
      * @param request     the incoming servlet request
      * @param response    the outgoing servlet response
+     * @param rememberMe  whether remember-me is enabled for the request
+     * @param host        the originating host name or IP address
      * @return an {@link AuthenticationToken} representing the submitted credentials
      */
-    AuthenticationToken createToken(String authzHeader, ServletRequest request, ServletResponse response);
+    AuthenticationToken createToken(String authzHeader, ServletRequest request, ServletResponse response,
+                                      boolean rememberMe, String host);
 
     /**
      * Formats the {@code WWW-Authenticate} challenge header value for this scheme.
@@ -63,5 +66,7 @@ public interface HttpAuthenticationScheme {
      * @param applicationName the configured application/realm name
      * @return the formatted challenge header value
      */
-    String getChallengeHeaderValue(String applicationName);
+    default String getChallengeHeaderValue(String applicationName) {
+        return getName() + " realm=\"" + applicationName + "\"";
+    }
 }

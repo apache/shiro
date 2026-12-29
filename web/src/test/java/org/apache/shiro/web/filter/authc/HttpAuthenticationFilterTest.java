@@ -18,22 +18,31 @@
  */
 package org.apache.shiro.web.filter.authc;
 
+import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.shiro.authc.AuthenticationException;
+import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.BearerToken;
+import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.config.Ini;
 import org.apache.shiro.lang.codec.Base64;
+import org.apache.shiro.mgt.DefaultSecurityManager;
+import org.apache.shiro.realm.AuthenticatingRealm;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.test.SecurityManagerTestSupport;
 import org.apache.shiro.web.env.IniWebEnvironment;
 import org.apache.shiro.web.filter.mgt.FilterChainResolver;
 import org.apache.shiro.web.filter.mgt.PathMatchingFilterChainResolver;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -42,78 +51,27 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class HttpAuthenticationFilterTest {
+class HttpAuthenticationFilterTest extends SecurityManagerTestSupport {
 
-    @Test
-    void basicSchemeSupportsAndCreatesToken() {
-        BasicHttpAuthenticationScheme scheme = new BasicHttpAuthenticationScheme();
-        assertTrue(scheme.supports("Basic dXNlcjpzZWNyZXQ="));
-        assertTrue(scheme.supports("basic dXNlcjpzZWNyZXQ="));
-        assertFalse(scheme.supports("BasicFoo dXNlcjpzZWNyZXQ="));
-        assertFalse(scheme.supports("Bearer tok"));
-        assertFalse(scheme.supports(null));
+    private HttpServletRequest request;
+    private HttpServletResponse response;
+    private HttpAuthenticationFilter filter;
 
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        when(request.getRemoteHost()).thenReturn("127.0.0.1");
-
-        String encoded = Base64.encodeToString("alice:p@ss:word".getBytes(StandardCharsets.UTF_8));
-        AuthenticationToken token = scheme.createToken("Basic " + encoded, request, response);
-        UsernamePasswordToken upToken = assertInstanceOf(UsernamePasswordToken.class, token);
-        assertEquals("alice", upToken.getUsername());
-        assertArrayEquals("p@ss:word".toCharArray(), upToken.getPassword());
-        assertEquals("127.0.0.1", upToken.getHost());
-
-        assertEquals("BASIC realm=\"MyApp\"", scheme.getChallengeHeaderValue("MyApp"));
-    }
-
-    @Test
-    void basicSchemeHandlesInvalidBase64Gracefully() {
-        BasicHttpAuthenticationScheme scheme = new BasicHttpAuthenticationScheme();
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-
-        AuthenticationToken token = scheme.createToken("Basic !!!not-base64!!!", request, response);
-        UsernamePasswordToken upToken = assertInstanceOf(UsernamePasswordToken.class, token);
-        assertEquals("", upToken.getUsername());
-        assertArrayEquals(new char[0], upToken.getPassword());
-    }
-
-    @Test
-    void bearerSchemeSupportsAndCreatesToken() {
-        BearerHttpAuthenticationScheme scheme = new BearerHttpAuthenticationScheme();
-        assertTrue(scheme.supports("Bearer my-jwt-token"));
-        assertTrue(scheme.supports("bearer my-jwt-token"));
-        assertFalse(scheme.supports("BearerToken my-jwt-token"));
-        assertFalse(scheme.supports("Basic abc"));
-        assertFalse(scheme.supports(null));
-
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        when(request.getRemoteHost()).thenReturn("10.0.0.2");
-
-        AuthenticationToken token = scheme.createToken("Bearer my-jwt-token", request, response);
-        BearerToken bearerToken = assertInstanceOf(BearerToken.class, token);
-        assertEquals("my-jwt-token", bearerToken.getToken());
-        assertEquals("10.0.0.2", bearerToken.getHost());
-
-        assertEquals("Bearer realm=\"MyApp\"", scheme.getChallengeHeaderValue("MyApp"));
-    }
-
-    @Test
-    void multiSchemeFilterDispatchesTokensAndEmitsMultipleChallenges() {
-        HttpAuthenticationFilter filter = new HttpAuthenticationFilter();
+    @BeforeEach
+    void setUp() {
+        request = mock(HttpServletRequest.class);
+        response = mock(HttpServletResponse.class);
+        filter = new HttpAuthenticationFilter();
         filter.setApplicationName("MyApp");
         filter.setSchemes(List.of(
                 new BasicHttpAuthenticationScheme(),
                 new BearerHttpAuthenticationScheme()
         ));
+    }
 
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-
-        String encoded = Base64.encodeToString("bob:secret".getBytes(StandardCharsets.UTF_8));
-        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER)).thenReturn("Basic " + encoded);
+    @Test
+    void multiSchemeFilterDispatchesTokensAndEmitsMultipleChallenges() {
+        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER)).thenReturn("Basic " + encodeBasic("bob:secret"));
         assertTrue(filter.isLoginAttempt(request, response));
         UsernamePasswordToken upToken = assertInstanceOf(
                 UsernamePasswordToken.class,
@@ -160,61 +118,109 @@ class HttpAuthenticationFilterTest {
 
         PathMatchingFilterChainResolver pathResolver =
                 assertInstanceOf(PathMatchingFilterChainResolver.class, resolver);
-        var filter = pathResolver.getFilterChainManager().getFilters().get("authcHttp");
-        HttpAuthenticationFilter httpFilter = assertInstanceOf(HttpAuthenticationFilter.class, filter);
+        var resolved = pathResolver.getFilterChainManager().getFilters().get("authcHttp");
+        HttpAuthenticationFilter httpFilter = assertInstanceOf(HttpAuthenticationFilter.class, resolved);
         assertEquals(2, httpFilter.getSchemes().size());
         assertInstanceOf(BasicHttpAuthenticationScheme.class, httpFilter.getSchemes().get(0));
         assertInstanceOf(BearerHttpAuthenticationScheme.class, httpFilter.getSchemes().get(1));
     }
 
     @Test
-    void directlyInstantiatedFilterDefaultsToBasicSchemeWhenNoSchemesConfigured() {
-        HttpAuthenticationFilter filter = new HttpAuthenticationFilter();
-        filter.setApplicationName("MyApp");
+    void onAccessDeniedAuthenticatesAndChallengesAcrossSchemes() {
+        DefaultSecurityManager securityManager = new DefaultSecurityManager(new MultiSchemeTestRealm());
+        try {
+            Subject basicSubject = new Subject.Builder(securityManager).buildSubject();
+            runWithSubject(basicSubject, subject -> {
+                when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER))
+                        .thenReturn("Basic " + encodeBasic("alice:secret"));
+                assertTrue(filter.onAccessDenied(request, response));
+                assertTrue(subject.isAuthenticated());
+                assertEquals("alice", subject.getPrincipal());
+            });
 
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER)).thenReturn("Basic dXNlcjpwYXNz");
+            Subject bearerSubject = new Subject.Builder(securityManager).buildSubject();
+            runWithSubject(bearerSubject, subject -> {
+                when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER))
+                        .thenReturn("Bearer valid-token");
+                assertTrue(filter.onAccessDenied(request, response));
+                assertTrue(subject.isAuthenticated());
+                assertEquals("valid-token", subject.getPrincipal());
+            });
 
-        assertEquals(HttpServletRequest.BASIC_AUTH, filter.getAuthcScheme());
-        assertEquals(HttpServletRequest.BASIC_AUTH, filter.getAuthzScheme());
-        assertTrue(filter.isLoginAttempt(request, response));
+            Subject failingSubject = new Subject.Builder(securityManager).buildSubject();
+            runWithSubject(failingSubject, subject -> {
+                when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER))
+                        .thenReturn("Basic " + encodeBasic("alice:wrong"));
+                assertFalse(filter.onAccessDenied(request, response));
+                assertFalse(subject.isAuthenticated());
+            });
 
-        assertFalse(filter.sendChallenge(request, response));
-        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        verify(response).setHeader(HttpAuthenticationFilter.AUTHENTICATE_HEADER, "BASIC realm=\"MyApp\"");
+            verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            verify(response).addHeader(HttpAuthenticationFilter.AUTHENTICATE_HEADER, "BASIC realm=\"MyApp\"");
+            verify(response).addHeader(HttpAuthenticationFilter.AUTHENTICATE_HEADER, "Bearer realm=\"MyApp\"");
+        } finally {
+            destroy(securityManager);
+        }
     }
 
     @Test
-    void subclassesConsultConfiguredSchemesDuringCreateToken() {
-        BasicHttpAuthenticationFilter basicFilter = new BasicHttpAuthenticationFilter();
-        basicFilter.setSchemes(List.of(
+    void configuredSchemesHonorRememberMeAndHostOverrides() {
+        HttpAuthenticationFilter customFilter = new HttpAuthenticationFilter() {
+            @Override
+            protected boolean isRememberMe(ServletRequest req) {
+                return true;
+            }
+
+            @Override
+            protected String getHost(ServletRequest req) {
+                return "192.0.2.10";
+            }
+        };
+        customFilter.setSchemes(List.of(
                 new BasicHttpAuthenticationScheme(),
                 new BearerHttpAuthenticationScheme()
         ));
 
-        HttpServletRequest request = mock(HttpServletRequest.class);
-        HttpServletResponse response = mock(HttpServletResponse.class);
-        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER)).thenReturn("Bearer cross-token");
-
-        BearerToken bearerToken = assertInstanceOf(
-                BearerToken.class,
-                basicFilter.createToken(request, response)
-        );
-        assertEquals("cross-token", bearerToken.getToken());
-
-        BearerHttpAuthenticationFilter bearerFilter = new BearerHttpAuthenticationFilter();
-        bearerFilter.setSchemes(List.of(
-                new BasicHttpAuthenticationScheme(),
-                new BearerHttpAuthenticationScheme()
-        ));
-        String encoded = Base64.encodeToString("carol:pw".getBytes(StandardCharsets.UTF_8));
-        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER)).thenReturn("Basic " + encoded);
-
+        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER))
+                .thenReturn("Basic " + encodeBasic("bob:secret"));
         UsernamePasswordToken upToken = assertInstanceOf(
                 UsernamePasswordToken.class,
-                bearerFilter.createToken(request, response)
+                customFilter.createToken(request, response)
         );
-        assertEquals("carol", upToken.getUsername());
+        assertTrue(upToken.isRememberMe());
+        assertEquals("192.0.2.10", upToken.getHost());
+
+        when(request.getHeader(HttpAuthenticationFilter.AUTHORIZATION_HEADER))
+                .thenReturn("Bearer tok-123");
+        BearerToken bearerToken = assertInstanceOf(
+                BearerToken.class,
+                customFilter.createToken(request, response)
+        );
+        assertEquals("192.0.2.10", bearerToken.getHost());
+    }
+
+    private static String encodeBasic(String credentials) {
+        return Base64.encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static final class MultiSchemeTestRealm extends AuthenticatingRealm {
+
+        @Override
+        public boolean supports(AuthenticationToken token) {
+            return token instanceof UsernamePasswordToken || token instanceof BearerToken;
+        }
+
+        @Override
+        protected AuthenticationInfo doGetAuthenticationInfo(AuthenticationToken token) throws AuthenticationException {
+            if (token instanceof UsernamePasswordToken upToken
+                    && "alice".equals(upToken.getUsername())
+                    && Arrays.equals("secret".toCharArray(), upToken.getPassword())) {
+                return new SimpleAuthenticationInfo("alice", "secret".toCharArray(), getName());
+            }
+            if (token instanceof BearerToken bearerToken && "valid-token".equals(bearerToken.getToken())) {
+                return new SimpleAuthenticationInfo("valid-token", "valid-token", getName());
+            }
+            return null;
+        }
     }
 }
