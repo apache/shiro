@@ -18,6 +18,7 @@
  */
 package org.apache.shiro.web.filter.mgt;
 
+import org.apache.shiro.authz.aop.AuthorizingAnnotationHandler.AuthorizationConfigPolicy;
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.util.CollectionUtils;
 import org.apache.shiro.lang.util.Nameable;
@@ -31,6 +32,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -182,8 +184,10 @@ public class DefaultFilterChainManager implements FilterChainManager {
 
         //each token is specific to each filter.
         //strip the name and extract any filter-specific config between brackets [ ]
+        Map<String, String> filterConfigs = new HashMap<>();
         for (String token : filterTokens) {
             String[] nameConfigPair = toNameConfigPair(token);
+            AuthorizationConfigPolicy.validateRepeatedFilter(filterConfigs, chainName, nameConfigPair[0], nameConfigPair[1]);
 
             //now we have the filter name, path and (possibly null) path-specific config.  Let's apply them:
             addToChain(chainName, nameConfigPair[0], nameConfigPair[1]);

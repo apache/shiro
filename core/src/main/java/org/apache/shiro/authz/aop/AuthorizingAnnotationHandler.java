@@ -20,6 +20,8 @@ package org.apache.shiro.authz.aop;
 
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
@@ -152,6 +154,33 @@ public abstract class AuthorizingAnnotationHandler extends AnnotationHandler {
             if (strict) {
                 throw new ConfigurationException(what + " must specify at least one permission or role");
             }
+        }
+
+        /**
+         * Logs a warning if a filter is repeated in a filter chain with a different configuration, and rejects it by
+         * throwing if {@link #isStrictParsing()} is set. A filter keeps a single configuration per chain, so only the
+         * last one would be enforced: {@code roles[admin], roles[auditor]} would not check the {@code admin} role.
+         *
+         * @param chainConfigs the configuration of each filter seen so far in the chain, updated by this method
+         * @param chainName    the name of the filter chain, for the message
+         * @param filter       the filter being added to the chain
+         * @param config       the chain-specific configuration of the filter, may be {@code null}
+         * @throws ConfigurationException if the configurations differ and {@link #isStrictParsing()} is set
+         */
+        public static <T> void validateRepeatedFilter(Map<T, String> chainConfigs, String chainName,
+                                                      T filter, String config) {
+            boolean repeated = chainConfigs.containsKey(filter);
+            String previous = chainConfigs.put(filter, config);
+            if (!repeated || Objects.equals(previous, config)) {
+                return;
+            }
+            String msg = "Filter chain '" + chainName + "' configures the filter '" + filter + "' more than once, with '"
+                    + previous + "' and '" + config + "'. Only the last configuration is enforced. "
+                    + "Specify all values once, for example roles[admin,auditor]";
+            if (isStrictParsing()) {
+                throw new ConfigurationException(msg);
+            }
+            LOGGER.warn(msg);
         }
     }
 }

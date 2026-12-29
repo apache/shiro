@@ -24,6 +24,7 @@ import com.google.inject.TypeLiteral;
 import com.google.inject.binder.AnnotatedBindingBuilder;
 import com.google.inject.name.Names;
 import com.google.inject.servlet.ServletModule;
+import org.apache.shiro.authz.aop.AuthorizingAnnotationHandler.AuthorizationConfigPolicy;
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.env.Environment;
 import org.apache.shiro.guice.ShiroModule;
@@ -204,6 +205,11 @@ public abstract class ShiroWebModule extends ShiroModule {
 
             List<FilterConfig<? extends Filter>> globalFilters = this.globalFilters();
             FilterConfig<? extends Filter>[] pathFilters = filterChain.getValue();
+            Map<Key<? extends Filter>, String> pathFilterConfigs = new HashMap<>();
+            for (FilterConfig<? extends Filter> pathFilter : pathFilters) {
+                AuthorizationConfigPolicy.validateRepeatedFilter(pathFilterConfigs, path,
+                        pathFilter.getKey(), pathFilter.getConfigValue());
+            }
 
             // merge the global filters and the path specific filters
             List<FilterConfig<? extends Filter>> filterConfigs = new ArrayList<>(globalFilters.size() + pathFilters.length);
