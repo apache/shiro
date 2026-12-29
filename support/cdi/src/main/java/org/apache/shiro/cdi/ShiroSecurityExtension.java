@@ -63,7 +63,7 @@ public class ShiroSecurityExtension implements BuildCompatibleExtension {
             RequiresRoles.class, RequiresUser.class, RolesAllowed.class,
             PermitAll.class, DenyAll.class})
     public void addSecurity(ClassConfig classConfig) {
-        annotationsOf(classConfig.info()).forEach(ShiroSecurityExtension::validateAnnotation);
+        validateHierarchy(classConfig.info());
         classConfig.addAnnotation(ShiroSecureAnnotation.class);
     }
 
