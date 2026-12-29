@@ -88,6 +88,9 @@ public class BasicHttpAuthenticationFilter extends HttpAuthenticationFilter {
      */
     @Override
     protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) {
+        if (!getSchemes().isEmpty()) {
+            return super.createToken(request, response);
+        }
         String authorizationHeader = getAuthzHeader(request);
         if (authorizationHeader == null || authorizationHeader.length() == 0) {
             // Create an empty authentication token since there is no
