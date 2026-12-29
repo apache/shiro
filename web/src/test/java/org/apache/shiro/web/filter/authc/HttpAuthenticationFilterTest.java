@@ -94,6 +94,10 @@ class HttpAuthenticationFilterTest extends SecurityManagerTestSupport {
         verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         verify(response).addHeader(HttpAuthenticationFilter.AUTHENTICATE_HEADER, "BASIC realm=\"MyApp\"");
         verify(response).addHeader(HttpAuthenticationFilter.AUTHENTICATE_HEADER, "Bearer realm=\"MyApp\"");
+
+        filter.setSchemes(List.of());
+        assertEquals(1, filter.getSchemes().size());
+        assertInstanceOf(BasicHttpAuthenticationScheme.class, filter.getSchemes().get(0));
     }
 
     @Test

@@ -126,11 +126,13 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * Can be configured in {@code shiro.ini} as a comma-separated list of scheme references, e.g.
      * {@code authcHttp.schemes = $basic, $bearer}.
      *
-     * @param schemes the authentication schemes to support, or {@code null} to clear
+     * @param schemes the authentication schemes to support, or {@code null}/empty to reset to HTTP Basic
      * @since 3.1.0
      */
     public void setSchemes(List<HttpAuthenticationScheme> schemes) {
-        this.schemes = schemes == null ? List.of() : List.copyOf(schemes);
+        this.schemes = schemes == null || schemes.isEmpty()
+                ? List.of(new BasicHttpAuthenticationScheme())
+                : List.copyOf(schemes);
     }
 
     /**
@@ -178,7 +180,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @return the Http 'Authorization' header value that this filter will respond to as indicating a login request
      */
     public String getAuthzScheme() {
-        return schemes.isEmpty() ? null : schemes.get(0).getName();
+        return schemes.get(0).getName();
     }
 
     /**
@@ -423,7 +425,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
         String host = getHost(request);
         return findMatchingScheme(authorizationHeader)
                 .map(scheme -> scheme.createToken(authorizationHeader, request, response, rememberMe, host))
-                .orElseGet(() -> (authorizationHeader == null || authorizationHeader.isEmpty()) && !schemes.isEmpty()
+                .orElseGet(() -> authorizationHeader == null || authorizationHeader.isEmpty()
                         ? schemes.get(0).createToken(null, request, response, rememberMe, host)
                         : null);
     }
