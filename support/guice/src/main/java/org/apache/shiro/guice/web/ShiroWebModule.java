@@ -205,10 +205,11 @@ public abstract class ShiroWebModule extends ShiroModule {
 
             List<FilterConfig<? extends Filter>> globalFilters = this.globalFilters();
             FilterConfig<? extends Filter>[] pathFilters = filterChain.getValue();
-            Map<Key<? extends Filter>, String> pathFilterConfigs = new HashMap<>();
-            for (FilterConfig<? extends Filter> pathFilter : pathFilters) {
-                AuthorizationConfigPolicy.validateRepeatedFilter(pathFilterConfigs, path,
-                        pathFilter.getKey(), pathFilter.getConfigValue());
+            // a path may override the config of a global filter, so each list is validated on its own
+            for (List<FilterConfig<? extends Filter>> configs : List.of(globalFilters, Arrays.asList(pathFilters))) {
+                Map<Key<? extends Filter>, String> seenConfigs = new HashMap<>();
+                configs.forEach(config -> AuthorizationConfigPolicy.validateRepeatedFilter(seenConfigs, path,
+                        config.getKey(), config.getConfigValue()));
             }
 
             // merge the global filters and the path specific filters

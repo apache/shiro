@@ -62,6 +62,7 @@ class RepeatedFilterConfigTest {
         assertThatExceptionOfType(ConfigurationException.class)
                 .isThrownBy(() -> manager.createChain("/admin/**", definition))
                 .withMessageContaining("/admin/**");
+        assertThat(manager.getChain("/admin/**")).isNull();
     }
 
     @ParameterizedTest

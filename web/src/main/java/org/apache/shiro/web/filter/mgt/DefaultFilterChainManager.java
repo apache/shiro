@@ -165,11 +165,6 @@ public class DefaultFilterChainManager implements FilterChainManager {
                     + chainDefinition + "]");
         }
 
-        // first add each of global filters
-        if (!CollectionUtils.isEmpty(globalFilterNames)) {
-            globalFilterNames.forEach(filterName -> addToChain(chainName, filterName));
-        }
-
         //parse the value by tokenizing it to get the resulting filter-specific config entries
         //
         //e.g. for a value of
@@ -184,12 +179,22 @@ public class DefaultFilterChainManager implements FilterChainManager {
 
         //each token is specific to each filter.
         //strip the name and extract any filter-specific config between brackets [ ]
+        //validate all of them before adding any, so that a rejected chain is not left partially created
+        List<String[]> nameConfigPairs = new ArrayList<>();
         Map<String, String> filterConfigs = new HashMap<>();
         for (String token : filterTokens) {
             String[] nameConfigPair = toNameConfigPair(token);
             AuthorizationConfigPolicy.validateRepeatedFilter(filterConfigs, chainName, nameConfigPair[0], nameConfigPair[1]);
+            nameConfigPairs.add(nameConfigPair);
+        }
 
-            //now we have the filter name, path and (possibly null) path-specific config.  Let's apply them:
+        // first add each of global filters
+        if (!CollectionUtils.isEmpty(globalFilterNames)) {
+            globalFilterNames.forEach(filterName -> addToChain(chainName, filterName));
+        }
+
+        //now we have the filter names and (possibly null) path-specific configs.  Let's apply them:
+        for (String[] nameConfigPair : nameConfigPairs) {
             addToChain(chainName, nameConfigPair[0], nameConfigPair[1]);
         }
     }

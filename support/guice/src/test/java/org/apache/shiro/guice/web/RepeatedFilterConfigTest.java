@@ -28,7 +28,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
+import jakarta.servlet.Filter;
 import jakarta.servlet.ServletContext;
+
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -63,6 +67,33 @@ class RepeatedFilterConfigTest {
     @Test
     void acceptsEqualConfigs() {
         assertThatCode(() -> Guice.createInjector(moduleWithRoles("admin", "admin"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsDifferentGlobalConfigs() {
+        assertThatExceptionOfType(CreationException.class)
+                .isThrownBy(() -> Guice.createInjector(moduleWithGlobalRoles("admin", "auditor")))
+                .withMessageContaining("more than once");
+    }
+
+    @Test
+    void acceptsPathConfigOfGlobalFilter() {
+        assertThatCode(() -> Guice.createInjector(moduleWithGlobalRoles("admin"))).doesNotThrowAnyException();
+    }
+
+    private static Module moduleWithGlobalRoles(String... globalRoles) {
+        return new ShiroWebModule(createNiceMock(ServletContext.class)) {
+            @Override
+            public List<FilterConfig<? extends Filter>> globalFilters() {
+                return Stream.of(globalRoles).<FilterConfig<? extends Filter>>map(role -> filterConfig(ROLES, role)).toList();
+            }
+
+            @Override
+            protected void configureShiroWeb() {
+                bindRealm().toInstance(createNiceMock(ShiroModuleTest.MockRealm.class));
+                addFilterChain("/admin/**", filterConfig(ROLES, "auditor"));
+            }
+        };
     }
 
     private static Module moduleWithRoles(String first, String second) {
