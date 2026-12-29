@@ -191,16 +191,21 @@ public abstract class AccessControlFilter extends PathMatchingFilter {
      * @throws IOException if an error occurs.
      */
     protected void saveRequestAndRedirectToLogin(ServletRequest request, ServletResponse response) throws IOException {
-        saveRequest(request, response);
+        if (WebUtils.isSaveRequestInCookie()) {
+            saveRequest(request, response);
+        } else {
+            saveRequest(request);
+        }
         redirectToLogin(request, response);
     }
 
     /**
      * Saves the incoming request using {@link WebUtils#saveRequest(ServletRequest, ServletResponse)} so it can be
-     * restored after authentication without forcing session creation when cookie storage is active.
+     * restored after authentication without forcing session creation when cookie storage is enabled.
      *
      * @param request  the incoming ServletRequest to save for re-use later
      * @param response the outgoing ServletResponse
+     * @since 3.1.0
      */
     protected void saveRequest(ServletRequest request, ServletResponse response) {
         WebUtils.saveRequest(request, response);

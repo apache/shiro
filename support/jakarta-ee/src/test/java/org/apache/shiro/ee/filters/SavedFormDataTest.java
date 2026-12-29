@@ -30,9 +30,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.shiro.cache.MemoryConstrainedCacheManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
+import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.web.mgt.CookieRememberMeManager;
+import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
+import org.apache.shiro.web.subject.WebSubject;
+import org.apache.shiro.web.util.SavedRequest;
 import org.apache.shiro.web.util.WebUtils;
+import java.net.HttpCookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,5 +153,47 @@ class SavedFormDataTest {
         assertThat(saved.getPath()).isEqualTo("/");
         assertThat(deleted.getPath()).isEqualTo(saved.getPath());
         verify(response).sendRedirect("/admin/");
+    }
+
+    @Test
+    void webAndEeShareSavedRequestCookieFormat() {
+        var webSecurityManager = new DefaultWebSecurityManager();
+        ThreadContext.bind(webSecurityManager);
+        when(servletContext.getContextPath()).thenReturn("/myapp");
+        when(servletContext.getSessionTimeout()).thenReturn(1);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getContextPath()).thenReturn("/myapp");
+        when(request.getRequestURI()).thenReturn("/myapp/orders");
+        when(request.getQueryString()).thenReturn("page=2");
+        when(request.isSecure()).thenReturn(true);
+
+        Subject subject = new WebSubject.Builder(webSecurityManager, request, response).buildWebSubject();
+        ThreadContext.bind(subject);
+        System.setProperty(WebUtils.SAVE_REQUEST_IN_COOKIE, "true");
+        WebUtils.reloadSystemProperties();
+        try {
+            WebUtils.saveRequest(request, response);
+            var headers = ArgumentCaptor.forClass(String.class);
+            verify(response).addHeader(org.mockito.ArgumentMatchers.eq("Set-Cookie"), headers.capture());
+            String cookieValue = HttpCookie.parse(headers.getValue()).get(0).getValue();
+            when(request.getCookies()).thenReturn(new Cookie[] {new Cookie(WebUtils.SAVED_REQUEST_KEY, cookieValue)});
+
+            assertThat(FormResubmitSupport.getSavedRequest(request)).isEqualTo("/myapp/orders?page=2");
+
+            FormResubmitSupport.saveRequest(request, response, false);
+            var eeCookie = ArgumentCaptor.forClass(Cookie.class);
+            verify(response).addCookie(eeCookie.capture());
+            when(request.getCookies()).thenReturn(new Cookie[] {eeCookie.getValue()});
+
+            SavedRequest restored = WebUtils.getSavedRequest(request);
+            assertThat(restored).isNotNull();
+            assertThat(restored.getRequestUrl()).isEqualTo("/myapp/orders?page=2");
+        } finally {
+            System.clearProperty(WebUtils.SAVE_REQUEST_IN_COOKIE);
+            WebUtils.reloadSystemProperties();
+            ThreadContext.unbindSubject();
+            ThreadContext.bind(securityManager);
+            webSecurityManager.destroy();
+        }
     }
 }

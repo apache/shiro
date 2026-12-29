@@ -19,12 +19,11 @@
 package org.apache.shiro.web.util;
 
 import org.apache.shiro.SecurityUtils;
-import org.apache.shiro.UnavailableSecurityManagerException;
 import org.apache.shiro.crypto.CryptoException;
-import org.apache.shiro.lang.codec.Base64;
 import org.apache.shiro.lang.util.StringUtils;
 import org.apache.shiro.mgt.AbstractRememberMeManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
+import org.apache.shiro.mgt.SessionsSecurityManager;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.DefaultSubjectContext;
@@ -33,7 +32,7 @@ import org.apache.shiro.web.env.WebEnvironment;
 import org.apache.shiro.web.filter.AccessControlFilter;
 import org.apache.shiro.web.servlet.Cookie;
 import org.apache.shiro.web.servlet.SimpleCookie;
-import org.apache.shiro.web.subject.WebSubject;
+import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
 import org.owasp.encoder.Encode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,9 +45,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Simple utility class for operations used across multiple class hierarchies in the web framework code.
@@ -67,10 +70,17 @@ public final class WebUtils {
     public static final String ALLOW_BACKSLASH = "org.apache.shiro.web.ALLOW_BACKSLASH";
 
     /**
-     * System property that forces {@link #saveRequest(ServletRequest, ServletResponse)} to store the saved request
-     * in the HTTP {@link Session} instead of an encrypted cookie.
+     * System property that opts into storing {@link SavedRequest} in an encrypted {@value #SAVED_REQUEST_KEY}
+     * cookie instead of creating a server-side {@link Session} when {@link #saveRequest(ServletRequest, ServletResponse)}
+     * is called.
+     * <p/>
+     * Note that {@link org.apache.shiro.web.mgt.CookieRememberMeManager} generates a per-JVM cipher key by default;
+     * clustered or restart-tolerant deployments should configure a static cipher key so saved-request cookies remain
+     * decryptable across nodes and restarts (otherwise redirects fall back to the configured fallback URL).
+     *
+     * @since 3.1.0
      */
-    public static final String SAVE_REQUEST_IN_SESSION = "org.apache.shiro.web.SAVE_REQUEST_IN_SESSION";
+    public static final String SAVE_REQUEST_IN_COOKIE = "org.apache.shiro.web.SAVE_REQUEST_IN_COOKIE";
 
     /**
      * {@link org.apache.shiro.session.Session Session} key used to save a request and later restore it,
@@ -109,10 +119,11 @@ public final class WebUtils {
      */
     public static final String DEFAULT_CHARACTER_ENCODING = "ISO-8859-1";
 
+    private static final int MAX_SAVED_REQUEST_COOKIE_LENGTH = 3800;
     private static final String SAVED_REQUEST_CLEARED_ATTR = WebUtils.class.getName() + ".SAVED_REQUEST_CLEARED";
 
     private static boolean isAllowBackslash = Boolean.getBoolean(ALLOW_BACKSLASH);
-    private static boolean isSaveRequestInSession = Boolean.getBoolean(SAVE_REQUEST_IN_SESSION);
+    private static boolean isSaveRequestInCookie = Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WebUtils.class);
 
@@ -682,44 +693,47 @@ public final class WebUtils {
     /**
      * Saves the incoming request so the user can be redirected back to it after authentication.
      * <p/>
-     * Unless {@link #SAVE_REQUEST_IN_SESSION} is enabled or no cipher is available on the configured
-     * {@link AbstractRememberMeManager}, the request is stored in an encrypted {@value #SAVED_REQUEST_KEY}
-     * cookie instead of creating a server-side session.
+     * When {@link #SAVE_REQUEST_IN_COOKIE} is enabled and a cipher is available on the configured
+     * {@link AbstractRememberMeManager}, {@code GET} requests are stored in an encrypted {@value #SAVED_REQUEST_KEY}
+     * cookie (up to the 4KB cookie limit) instead of creating a server-side session; non-{@code GET} requests are not
+     * saved in cookie mode because {@link #redirectToSavedRequest} only redirects {@code GET} requests. Otherwise, this
+     * delegates to {@link #saveRequest(ServletRequest)}.
      *
      * @param request  the incoming request
      * @param response the outgoing response
+     * @since 3.1.0
      */
     public static void saveRequest(ServletRequest request, ServletResponse response) {
-        if (!isSaveRequestInSession && request instanceof HttpServletRequest httpRequest
-                && response instanceof HttpServletResponse httpResponse) {
-            AbstractRememberMeManager rememberMeManager = getRememberMeManager();
-            if (rememberMeManager != null) {
-                SavedRequest savedRequest = new SavedRequest(httpRequest);
-                String serialized = serializeSavedRequest(savedRequest);
-                if (serialized != null) {
-                    try {
-                        String encrypted = rememberMeManager.getCipherService()
-                                .encrypt(serialized.getBytes(StandardCharsets.UTF_8),
-                                        rememberMeManager.getEncryptionCipherKey())
-                                .toBase64();
-                        httpRequest.removeAttribute(SAVED_REQUEST_CLEARED_ATTR);
-                        Cookie cookie = createSavedRequestCookie();
-                        cookie.setValue(encrypted);
-                        cookie.saveTo(httpRequest, httpResponse);
-                        return;
-                    } catch (RuntimeException e) {
-                        LOGGER.debug("Failed to encrypt saved request cookie, falling back to session", e);
-                    }
-                }
-            }
+        if (!isSaveRequestInCookie
+                || !(request instanceof HttpServletRequest httpRequest)
+                || !(response instanceof HttpServletResponse httpResponse)) {
+            saveRequest(request);
+            return;
+        }
+        if (!AccessControlFilter.GET_METHOD.equalsIgnoreCase(httpRequest.getMethod())) {
+            return;
+        }
+        String rawPath = httpRequest.getRequestURI();
+        if (rawPath == null) {
+            return;
+        }
+        String path = httpRequest.getQueryString() != null ? rawPath + "?" + httpRequest.getQueryString() : rawPath;
+        Optional<String> encrypted = getRememberMeManager()
+                .map(rmm -> encrypt(path, rmm))
+                .filter(value -> value.length() <= MAX_SAVED_REQUEST_COOKIE_LENGTH);
+        if (encrypted.isPresent()) {
+            httpRequest.removeAttribute(SAVED_REQUEST_CLEARED_ATTR);
+            Cookie cookie = createSavedRequestCookie();
+            cookie.setValue(encrypted.get());
+            cookie.setMaxAge(getCookieAge(httpRequest, SecurityUtils.getSecurityManager()));
+            cookie.saveTo(httpRequest, httpResponse);
+            return;
         }
         saveRequest(request);
     }
 
     public static SavedRequest getAndClearSavedRequest(ServletRequest request) {
-        Subject subject = SecurityUtils.getSubject();
-        ServletResponse response = subject instanceof WebSubject webSubject ? webSubject.getServletResponse() : null;
-        return getAndClearSavedRequest(request, response);
+        return getAndClearSavedRequest(request, getHttpResponse(SecurityUtils.getSubject()));
     }
 
     /**
@@ -729,12 +743,12 @@ public final class WebUtils {
      * @param request  the incoming request
      * @param response the outgoing response, or {@code null} if unavailable
      * @return the saved request, or {@code null} if none was found
+     * @since 3.1.0
      */
     public static SavedRequest getAndClearSavedRequest(ServletRequest request, ServletResponse response) {
         SavedRequest savedRequest = getSavedRequest(request);
-        if (request != null) {
-            request.setAttribute(SAVED_REQUEST_CLEARED_ATTR, Boolean.TRUE);
-        }
+        // Mark cleared on this request so subsequent getSavedRequest calls see null even though request cookies remain unchanged
+        request.setAttribute(SAVED_REQUEST_CLEARED_ATTR, Boolean.TRUE);
         if (request instanceof HttpServletRequest httpRequest && response instanceof HttpServletResponse httpResponse) {
             Cookie cookie = createSavedRequestCookie();
             if (cookie.readValue(httpRequest, httpResponse) != null) {
@@ -743,14 +757,14 @@ public final class WebUtils {
         }
         Subject subject = SecurityUtils.getSubject();
         Session session = subject.getSession(false);
-        if (session != null && session.getAttribute(SAVED_REQUEST_KEY) != null) {
+        if (session != null) {
             session.removeAttribute(SAVED_REQUEST_KEY);
         }
         return savedRequest;
     }
 
     public static SavedRequest getSavedRequest(ServletRequest request) {
-        if (!isSaveRequestInSession && request instanceof HttpServletRequest httpRequest
+        if (isSaveRequestInCookie && request instanceof HttpServletRequest httpRequest
                 && !Boolean.TRUE.equals(httpRequest.getAttribute(SAVED_REQUEST_CLEARED_ATTR))) {
             SavedRequest cookieRequest = readSavedRequestFromCookie(httpRequest);
             if (cookieRequest != null) {
@@ -768,24 +782,175 @@ public final class WebUtils {
 
     private static Cookie createSavedRequestCookie() {
         SimpleCookie cookie = new SimpleCookie(SAVED_REQUEST_KEY);
-        cookie.setHttpOnly(true);
         cookie.setSecure(true);
         return cookie;
     }
 
-    private static AbstractRememberMeManager getRememberMeManager() {
-        try {
-            org.apache.shiro.mgt.SecurityManager sm = SecurityUtils.getSecurityManager();
-            if (sm instanceof DefaultSecurityManager dsm
-                    && dsm.getRememberMeManager() instanceof AbstractRememberMeManager rmm
-                    && rmm.getCipherService() != null
-                    && rmm.getEncryptionCipherKey() != null) {
-                return rmm;
+    /**
+     * Resolves the {@link AbstractRememberMeManager} from the active {@link org.apache.shiro.mgt.SecurityManager}
+     * if one is configured with a {@link org.apache.shiro.crypto.cipher.CipherService}.
+     *
+     * @return the configured remember-me manager, or empty if unavailable
+     * @since 3.1.0
+     */
+    public static Optional<AbstractRememberMeManager> getRememberMeManager() {
+        org.apache.shiro.mgt.SecurityManager sm = SecurityUtils.getSecurityManager();
+        if (SecurityUtils.isSecurityManagerTypeOf(sm, DefaultSecurityManager.class)) {
+            DefaultSecurityManager dsm = SecurityUtils.getSecurityManager(DefaultSecurityManager.class);
+            if (dsm.getRememberMeManager() instanceof AbstractRememberMeManager rmm
+                    && rmm.getCipherService() != null) {
+                return Optional.of(rmm);
             }
-        } catch (UnavailableSecurityManagerException e) {
-            LOGGER.debug("No SecurityManager available to resolve RememberMeManager cipher", e);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Extracts the {@link DefaultWebSessionManager} from the given {@link org.apache.shiro.mgt.SecurityManager},
+     * if present.
+     *
+     * @param securityManager the security manager to inspect
+     * @return the native web session manager, or {@code null}
+     * @since 3.1.0
+     */
+    public static DefaultWebSessionManager getNativeSessionManager(org.apache.shiro.mgt.SecurityManager securityManager) {
+        org.apache.shiro.mgt.SecurityManager unwrapped =
+                SecurityUtils.unwrapSecurityManager(securityManager, org.apache.shiro.mgt.SecurityManager.class, type -> false);
+        if (unwrapped instanceof SessionsSecurityManager ssm
+                && ssm.getSessionManager() instanceof DefaultWebSessionManager manager) {
+            return manager;
         }
         return null;
+    }
+
+    /**
+     * Returns the cookie max-age in seconds matching the active session timeout, defaulting to one hour
+     * if the container does not expose a session timeout.
+     *
+     * @param request         the incoming request
+     * @param securityManager the active security manager
+     * @return cookie max-age in seconds
+     * @since 3.1.0
+     */
+    public static int getCookieAge(ServletRequest request, org.apache.shiro.mgt.SecurityManager securityManager) {
+        DefaultWebSessionManager nativeSessionManager = getNativeSessionManager(securityManager);
+        if (nativeSessionManager != null) {
+            return (int) Duration.ofMillis(nativeSessionManager.getGlobalSessionTimeout()).toSeconds();
+        }
+        ServletContext servletContext = request.getServletContext();
+        if (servletContext == null) {
+            return (int) Duration.ofHours(1).toSeconds();
+        }
+        try {
+            return (int) Duration.ofMinutes(servletContext.getSessionTimeout()).toSeconds();
+        } catch (NoSuchMethodError noSuchMethodError) {
+            LOGGER.debug("ServletContext.getSessionTimeout() not supported", noSuchMethodError);
+            return (int) Duration.ofHours(1).toSeconds();
+        }
+    }
+
+    /**
+     * Encrypts a UTF-8 string payload and Base64-encodes the ciphertext using the given
+     * {@link AbstractRememberMeManager}.
+     *
+     * @param value             plaintext string
+     * @param rememberMeManager the remember-me manager supplying the cipher and encryption key
+     * @return Base64-encoded ciphertext, or {@code null} if encryption is unavailable or fails
+     * @since 3.1.0
+     */
+    public static String encrypt(String value, AbstractRememberMeManager rememberMeManager) {
+        if (value == null || rememberMeManager == null || rememberMeManager.getCipherService() == null
+                || rememberMeManager.getEncryptionCipherKey() == null) {
+            return null;
+        }
+        try {
+            byte[] encrypted = rememberMeManager.getCipherService()
+                    .encrypt(value.getBytes(StandardCharsets.UTF_8), rememberMeManager.getEncryptionCipherKey())
+                    .getBytes();
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(encrypted);
+        } catch (CryptoException e) {
+            LOGGER.debug("Failed to encrypt", e);
+            return null;
+        }
+    }
+
+    /**
+     * Decrypts a byte payload using the given {@link AbstractRememberMeManager}'s cipher service.
+     *
+     * @param encrypted         encrypted bytes
+     * @param rememberMeManager the remember-me manager supplying the cipher and decryption key
+     * @return the decrypted UTF-8 string, or {@code null} if decryption fails
+     * @since 3.1.0
+     */
+    public static String decrypt(byte[] encrypted, AbstractRememberMeManager rememberMeManager) {
+        if (rememberMeManager == null || rememberMeManager.getCipherService() == null
+                || rememberMeManager.getDecryptionCipherKey() == null) {
+            return null;
+        }
+        try {
+            return new String(rememberMeManager.getCipherService()
+                    .decrypt(encrypted, rememberMeManager.getDecryptionCipherKey()).getClonedBytes(),
+                    StandardCharsets.UTF_8);
+        } catch (CryptoException e) {
+            LOGGER.debug("Failed to decrypt", e);
+            return null;
+        }
+    }
+
+    /**
+     * Base64-decodes and decrypts a string payload using the given {@link AbstractRememberMeManager}.
+     *
+     * @param encrypted         Base64-encoded ciphertext
+     * @param rememberMeManager the remember-me manager supplying the cipher and decryption key
+     * @return the decrypted UTF-8 string, or {@code null} if decoding or decryption fails
+     * @since 3.1.0
+     */
+    public static String decrypt(String encrypted, AbstractRememberMeManager rememberMeManager) {
+        if (!StringUtils.hasText(encrypted)) {
+            return null;
+        }
+        try {
+            return decrypt(Base64.getUrlDecoder().decode(encrypted), rememberMeManager);
+        } catch (IllegalArgumentException e) {
+            LOGGER.debug("Failed to decode", e);
+            return null;
+        }
+    }
+
+    /**
+     * Validates and normalizes a saved-request URI string against the current request's context path,
+     * rejecting external, opaque, non-canonical, or cross-context targets.
+     *
+     * @param savedRequest raw path (with optional query string) or URI string
+     * @param request      the incoming HTTP request
+     * @return the normalized path and query string, or {@code null} if invalid
+     * @since 3.1.0
+     */
+    public static String normalizeSavedRequest(String savedRequest, HttpServletRequest request) {
+        if (savedRequest == null || savedRequest.isBlank()) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(savedRequest);
+            String rawPath = uri.getRawPath();
+            if (rawPath == null || !rawPath.startsWith("/")) {
+                return null;
+            }
+            String path = uri.getPath();
+            if (!path.equals(normalize(path)) || path.indexOf('\\') >= 0 || !isWithinContextPath(path, request)) {
+                return null;
+            }
+            String rawQuery = uri.getRawQuery();
+            return rawQuery != null ? rawPath + "?" + rawQuery : rawPath;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean isWithinContextPath(String path, HttpServletRequest request) {
+        String contextPath = getContextPath(request);
+        return contextPath == null || contextPath.isEmpty()
+                || path.equals(contextPath) || path.startsWith(contextPath + "/");
     }
 
     private static SavedRequest readSavedRequestFromCookie(HttpServletRequest request) {
@@ -793,66 +958,15 @@ public final class WebUtils {
         if (!StringUtils.hasText(encoded)) {
             return null;
         }
-        AbstractRememberMeManager rememberMeManager = getRememberMeManager();
-        if (rememberMeManager == null || rememberMeManager.getDecryptionCipherKey() == null) {
+        String decrypted = getRememberMeManager()
+                .map(rmm -> decrypt(encoded, rmm))
+                .orElse(null);
+        String normalized = normalizeSavedRequest(decrypted, request);
+        if (normalized == null) {
             return null;
         }
-        try {
-            byte[] decrypted = rememberMeManager.getCipherService()
-                    .decrypt(Base64.decode(encoded), rememberMeManager.getDecryptionCipherKey())
-                    .getClonedBytes();
-            return deserializeSavedRequest(new String(decrypted, StandardCharsets.UTF_8));
-        } catch (CryptoException | IllegalArgumentException e) {
-            LOGGER.debug("Failed to decrypt saved request cookie", e);
-            return null;
-        }
-    }
-
-    private static String serializeSavedRequest(SavedRequest savedRequest) {
-        String method = savedRequest.getMethod();
-        String uri = savedRequest.getRequestURI();
-        if (!StringUtils.hasText(method) || !StringUtils.hasText(uri)
-                || containsLineBreak(method) || containsLineBreak(uri)) {
-            return null;
-        }
-        String query = savedRequest.getQueryString();
-        if (query != null) {
-            if (containsLineBreak(query)) {
-                return null;
-            }
-            return method + "\n" + uri + "\n" + query;
-        }
-        return method + "\n" + uri;
-    }
-
-    private static boolean containsLineBreak(String value) {
-        return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
-    }
-
-    private static SavedRequest deserializeSavedRequest(String payload) {
-        if (!StringUtils.hasText(payload)) {
-            return null;
-        }
-        int firstNewline = payload.indexOf('\n');
-        if (firstNewline < 0) {
-            int queryIdx = payload.indexOf('?');
-            String uri = queryIdx >= 0 ? payload.substring(0, queryIdx) : payload;
-            String query = queryIdx >= 0 ? payload.substring(queryIdx + 1) : null;
-            return isSafeRelativeUri(uri) ? new SavedRequest(AccessControlFilter.GET_METHOD, uri, query) : null;
-        }
-        String method = payload.substring(0, firstNewline);
-        String rest = payload.substring(firstNewline + 1);
-        int secondNewline = rest.indexOf('\n');
-        String uri = secondNewline >= 0 ? rest.substring(0, secondNewline) : rest;
-        String query = secondNewline >= 0 ? rest.substring(secondNewline + 1) : null;
-        return StringUtils.hasText(method) && isSafeRelativeUri(uri) ? new SavedRequest(method, uri, query) : null;
-    }
-
-    private static boolean isSafeRelativeUri(String uri) {
-        if (uri == null || !uri.startsWith("/") || uri.startsWith("//")) {
-            return false;
-        }
-        return uri.indexOf('\\') < 0 && !containsLineBreak(uri);
+        String[] parts = normalized.split("\\?", 2);
+        return new SavedRequest(AccessControlFilter.GET_METHOD, parts[0], parts.length > 1 ? parts[1] : null);
     }
 
     /**
@@ -902,24 +1016,25 @@ public final class WebUtils {
     }
 
     /**
-     * Returns whether {@link #saveRequest(ServletRequest, ServletResponse)} stores the saved request in the
-     * {@link Session} instead of an encrypted cookie.
+     * Returns whether {@link #saveRequest(ServletRequest, ServletResponse)} stores {@code GET} requests in an
+     * encrypted cookie instead of the {@link Session}.
      *
-     * @return {@code true} if {@value #SAVE_REQUEST_IN_SESSION} is enabled
+     * @return {@code true} if {@value #SAVE_REQUEST_IN_COOKIE} is enabled
+     * @since 3.1.0
      */
-    public static boolean isSaveRequestInSession() {
-        return isSaveRequestInSession;
+    public static boolean isSaveRequestInCookie() {
+        return isSaveRequestInCookie;
     }
 
     /**
      * Reload System properties.
      * If relevant system property is modified ,this method needs to be called to take effect.
      * There are properties <code>org.apache.shiro.web.ALLOW_BACKSLASH</code> and
-     * <code>org.apache.shiro.web.SAVE_REQUEST_IN_SESSION</code> that need attention.
+     * <code>org.apache.shiro.web.SAVE_REQUEST_IN_COOKIE</code> that need attention.
      */
     public static void reloadSystemProperties() {
         isAllowBackslash = Boolean.getBoolean(ALLOW_BACKSLASH);
-        isSaveRequestInSession = Boolean.getBoolean(SAVE_REQUEST_IN_SESSION);
+        isSaveRequestInCookie = Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE);
     }
 
 }

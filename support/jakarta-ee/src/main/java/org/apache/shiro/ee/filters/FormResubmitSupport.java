@@ -17,7 +17,6 @@ import static jakarta.faces.application.StateManager.STATE_SAVING_METHOD_CLIENT;
 import static jakarta.faces.application.StateManager.STATE_SAVING_METHOD_PARAM_NAME;
 import static org.apache.shiro.SecurityUtils.getSecurityManager;
 import static org.apache.shiro.SecurityUtils.isSecurityManagerTypeOf;
-import static org.apache.shiro.SecurityUtils.unwrapSecurityManager;
 import static org.apache.shiro.ee.filters.FormAuthenticationFilter.LOGIN_URL_ATTR_NAME;
 import static jakarta.faces.component.behavior.ClientBehaviorContext.BEHAVIOR_SOURCE_PARAM_NAME;
 import static jakarta.servlet.http.HttpServletResponse.SC_FOUND;
@@ -25,8 +24,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_OK;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.addCookie;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.cookieName;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.deleteCookie;
-import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.getCookieAge;
-import org.apache.shiro.crypto.CryptoException;
+import static org.apache.shiro.web.util.WebUtils.getCookieAge;
 import org.apache.shiro.ee.filters.Forms.FallbackPredicate;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isAnonymousFormResubmitDisabled;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isFormResubmitDisabled;
@@ -64,11 +62,8 @@ import lombok.NonNull;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.cache.Cache;
-import org.apache.shiro.lang.codec.Base64;
-import org.apache.shiro.mgt.AbstractRememberMeManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SecurityManager;
-import org.apache.shiro.mgt.SessionsSecurityManager;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
 import org.apache.shiro.web.util.WebUtils;
@@ -121,8 +116,8 @@ public class FormResubmitSupport {
             DefaultSecurityManager dsm = getSecurityManager(DefaultSecurityManager.class);
             if (dsm.getCacheManager() != null) {
                 var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
-                var rememberMeManager = getRememberMeManager();
-                if (rememberMeManager != null && rememberMeManager.getCipherService() != null) {
+                var rememberMeManager = WebUtils.getRememberMeManager().orElse(null);
+                if (rememberMeManager != null) {
                     cache.put(cacheKey, rememberMeManager.getCipherService()
                             .encrypt(postData.getBytes(StandardCharsets.UTF_8),
                                     rememberMeManager.getEncryptionCipherKey()).getBytes());
@@ -196,11 +191,11 @@ public class FormResubmitSupport {
             DefaultSecurityManager dsm = getSecurityManager(DefaultSecurityManager.class);
             if (dsm.getCacheManager() != null) {
                 var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
-                var rememberMeManager = getRememberMeManager();
-                if (rememberMeManager != null && rememberMeManager.getCipherService() != null) {
+                var rememberMeManager = WebUtils.getRememberMeManager().orElse(null);
+                if (rememberMeManager != null) {
                     var cachedData = Optional.ofNullable((byte[]) cache.get(savedFormDataKey));
                     savedFormData = cachedData.map(encryptedData ->
-                            decrypt(encryptedData, rememberMeManager)).orElse(null);
+                            WebUtils.decrypt(encryptedData, rememberMeManager)).orElse(null);
                 } else {
                     savedFormData = (String) cache.get(savedFormDataKey);
                 }
@@ -210,44 +205,18 @@ public class FormResubmitSupport {
         return savedFormData;
     }
 
-    static String decrypt(byte[] encrypted, AbstractRememberMeManager rememberMeManager) {
-        try {
-            Objects.requireNonNull(rememberMeManager, "rememberMeManager cannot be null.");
-            return new String(rememberMeManager.getCipherService()
-                    .decrypt(encrypted, rememberMeManager.getDecryptionCipherKey()).getClonedBytes(),
-                    StandardCharsets.UTF_8);
-        } catch (CryptoException e) {
-            log.debug("Failed to decrypt", e);
-            return null;
-        }
-    }
-
-    static String decrypt(String encrypted, AbstractRememberMeManager rememberMeManager) {
-        if (encrypted == null) {
-            return null;
-        }
-        try {
-            return decrypt(Base64.decode(encrypted), rememberMeManager);
-        } catch (IllegalArgumentException e) {
-            log.debug("Failed to decode", e);
-            return null;
-        }
-    }
-
     static void saveRequest(HttpServletRequest request, HttpServletResponse response, boolean useReferer) {
         String path = useReferer ? getReferer(request)
                 : Servlets.getRequestURIWithQueryString(request);
-        var rememberMeManager = getRememberMeManager();
-        if (path != null && rememberMeManager != null) {
-            Servlets.addResponseCookie(request, response, WebUtils.SAVED_REQUEST_KEY,
-                    rememberMeManager.getCipherService().encrypt(path.getBytes(StandardCharsets.UTF_8),
-                            rememberMeManager.getEncryptionCipherKey()).toBase64(),
-                    // Root context: an empty cookie Path would scope the cookie to the
-                    // request directory instead of the whole application (RFC 6265 5.2.4).
-                    null, request.getContextPath().isEmpty() ? "/" : request.getContextPath(),
-                    // cookie age = session timeout
-                    getCookieAge(request, getSecurityManager()));
-        }
+        WebUtils.getRememberMeManager()
+                .map(rmm -> WebUtils.encrypt(path, rmm))
+                .ifPresent(encrypted -> Servlets.addResponseCookie(request, response, WebUtils.SAVED_REQUEST_KEY,
+                        encrypted,
+                        // Root context: an empty cookie Path would scope the cookie to the
+                        // request directory instead of the whole application (RFC 6265 5.2.4).
+                        null, request.getContextPath().isEmpty() ? "/" : request.getContextPath(),
+                        // cookie age = session timeout
+                        getCookieAge(request, getSecurityManager())));
     }
 
     static void saveRequestReferer(boolean rv, HttpServletRequest request, HttpServletResponse response) {
@@ -261,36 +230,7 @@ public class FormResubmitSupport {
     }
 
     static String getReferer(HttpServletRequest request) {
-        return normalizeSavedRequest(request.getHeader("referer"), request);
-    }
-
-    static String normalizeSavedRequest(String savedRequest, HttpServletRequest request) {
-        if (savedRequest == null || savedRequest.isBlank()) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(savedRequest);
-            String rawPath = uri.getRawPath();
-            if (rawPath == null || !rawPath.startsWith("/")) {
-                // opaque URI (mailto:, javascript:), or relative / empty path
-                return null;
-            }
-            String path = uri.getPath();
-            if (!path.equals(WebUtils.normalize(path))) {
-                // reject anything non-canonical: "//", "/./", "/../", and traversal
-                // above root (normalize returns null there, so equals() is false)
-                return null;
-            }
-            String contextPath = WebUtils.getContextPath(request);
-            if (!contextPath.isEmpty()
-                    && !path.equals(contextPath)
-                    && !path.startsWith(contextPath + "/")) {
-                return null;
-            }
-            return Utils.formatURLWithQueryString(rawPath, uri.getRawQuery());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return WebUtils.normalizeSavedRequest(request.getHeader("referer"), request);
     }
 
     /**
@@ -333,8 +273,11 @@ public class FormResubmitSupport {
      * @return the saved request path from the request's cookie, normalized to this context, or null
      */
     static String getSavedRequest(HttpServletRequest request) {
-        return normalizeSavedRequest(decrypt(Servlets.getRequestCookie(request, WebUtils.SAVED_REQUEST_KEY),
-                getRememberMeManager()), request);
+        String cookieValue = Servlets.getRequestCookie(request, WebUtils.SAVED_REQUEST_KEY);
+        return WebUtils.getRememberMeManager()
+                .map(rmm -> WebUtils.decrypt(cookieValue, rmm))
+                .map(decrypted -> WebUtils.normalizeSavedRequest(decrypted, request))
+                .orElse(null);
     }
 
     /**
@@ -461,7 +404,7 @@ public class FormResubmitSupport {
      * Replays a saved form in-process, via a request dispatcher forward, and writes the outcome to the response.
      * Any replay fault is treated as optional and quietly falls back to a plain redirect to the saved request.
      *
-     * @param savedRequest already validated by {@link #normalizeSavedRequest}
+     * @param savedRequest already validated by {@link WebUtils#normalizeSavedRequest}
      */
     static void resubmitSavedForm(@NonNull String savedFormData, @NonNull String savedRequest,
             HttpServletRequest originalRequest, HttpServletResponse originalResponse) {
@@ -609,23 +552,7 @@ public class FormResubmitSupport {
     }
 
     public static DefaultWebSessionManager getNativeSessionManager(SecurityManager securityManager) {
-        DefaultWebSessionManager rv = null;
-        SecurityManager unwrapped = unwrapSecurityManager(securityManager, SecurityManager.class, type -> false);
-        if (unwrapped instanceof SessionsSecurityManager ssm) {
-            var sm = ssm.getSessionManager();
-            if (sm instanceof DefaultWebSessionManager manager) {
-                rv = manager;
-            }
-        }
-        return rv;
-    }
-
-    static AbstractRememberMeManager getRememberMeManager() {
-        if (isSecurityManagerTypeOf(getSecurityManager(), DefaultSecurityManager.class)) {
-            var dsm = getSecurityManager(DefaultSecurityManager.class);
-            return (AbstractRememberMeManager) dsm.getRememberMeManager();
-        }
-        return null;
+        return WebUtils.getNativeSessionManager(securityManager);
     }
 
     /**
