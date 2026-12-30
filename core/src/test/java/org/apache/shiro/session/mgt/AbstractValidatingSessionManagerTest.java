@@ -19,6 +19,7 @@
 package org.apache.shiro.session.mgt;
 
 import org.apache.shiro.authz.AuthorizationException;
+import org.apache.shiro.session.ExpiredSessionException;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.session.SessionListener;
 import org.apache.shiro.session.SessionListenerAdapter;
@@ -30,14 +31,19 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Unit tests for the {@link org.apache.shiro.session.mgt.AbstractValidatingSessionManager} class.
  */
 public class AbstractValidatingSessionManagerTest {
+
+    private static final long HOUR = AbstractSessionManager.MILLIS_PER_HOUR;
 
     /**
      * Tests that both SessionListeners are called and that invalid sessions are deleted by default.
@@ -137,5 +143,61 @@ public class AbstractValidatingSessionManagerTest {
         sessionManager.validateSessions();
 
         assertThat(sessionManager.getActiveSessions()).isEmpty();
+    }
+
+    @Test
+    void maximumLifetimeExpiresSessionInUse() {
+        AtomicInteger expirationCount = new AtomicInteger();
+        DefaultSessionManager sessionManager = new DefaultSessionManager();
+        sessionManager.setSessionListeners(List.of(new SessionListenerAdapter() {
+            @Override
+            public void onExpiration(Session session) {
+                expirationCount.incrementAndGet();
+            }
+        }));
+        SessionKey key = startSession(sessionManager, HOUR);
+
+        sessionManager.setMaximumSessionLifetime(2 * HOUR);
+        assertThat(sessionManager.getSession(key)).isNotNull();
+
+        sessionManager.setMaximumSessionLifetime(HOUR / 2);
+        assertThatExceptionOfType(ExpiredSessionException.class).isThrownBy(() -> sessionManager.getSession(key));
+        assertThat(expirationCount).hasValue(1);
+        assertThat(sessionManager.getActiveSessions()).isEmpty();
+        sessionManager.destroy();
+    }
+
+    @Test
+    void maximumLifetimeAppliesToScheduledValidation() {
+        DefaultSessionManager sessionManager = new DefaultSessionManager();
+        startSession(sessionManager, HOUR);
+        startSession(sessionManager, 0);
+        sessionManager.setMaximumSessionLifetime(HOUR / 2);
+
+        sessionManager.validateSessions();
+
+        assertThat(sessionManager.getActiveSessions()).hasSize(1);
+        sessionManager.destroy();
+    }
+
+    @Test
+    void noMaximumLifetimeByDefault() {
+        DefaultSessionManager sessionManager = new DefaultSessionManager();
+        SessionKey key = startSession(sessionManager, TimeUnit.DAYS.toMillis(1));
+
+        assertThat(sessionManager.getMaximumSessionLifetime()).isNegative();
+        assertThat(sessionManager.getSession(key)).isNotNull();
+        sessionManager.destroy();
+    }
+
+    /**
+     * Starts a session which was opened the given time ago and has just been used.
+     */
+    private static SessionKey startSession(DefaultSessionManager sessionManager, long age) {
+        SessionKey key = new DefaultSessionKey(sessionManager.start(null).getId());
+        SimpleSession session = (SimpleSession) sessionManager.getSessionDAO().readSession(key.getSessionId());
+        session.setStartTimestamp(new Date(System.currentTimeMillis() - age));
+        session.touch();
+        return key;
     }
 }

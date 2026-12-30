@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
+import java.util.Date;
 
 
 /**
@@ -45,6 +46,13 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
      */
     public static final long DEFAULT_SESSION_VALIDATION_INTERVAL = MILLIS_PER_HOUR;
 
+    /**
+     * The default for {@link #getMaximumSessionLifetime()}: only the idle timeout ends a session.
+     *
+     * @since 3.0.2
+     */
+    public static final long NO_MAXIMUM_SESSION_LIFETIME = -1;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractValidatingSessionManager.class);
 
     protected boolean sessionValidationSchedulerEnabled;
@@ -56,9 +64,12 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
 
     protected long sessionValidationInterval;
 
+    private long maximumSessionLifetime;
+
     public AbstractValidatingSessionManager() {
         this.sessionValidationSchedulerEnabled = true;
         this.sessionValidationInterval = DEFAULT_SESSION_VALIDATION_INTERVAL;
+        this.maximumSessionLifetime = NO_MAXIMUM_SESSION_LIFETIME;
     }
 
     public boolean isSessionValidationSchedulerEnabled() {
@@ -107,6 +118,35 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
         return sessionValidationInterval;
     }
 
+    /**
+     * Returns the time in milliseconds after which a session expires even if it is still in use.
+     * <ul>
+     * <li>A negative value, the {@link #NO_MAXIMUM_SESSION_LIFETIME default}, means there is no such limit.</li>
+     * <li>A non-negative value is counted from the {@link Session#getStartTimestamp() start} of the session.</li>
+     * </ul>
+     *
+     * @return the time in milliseconds after which a session expires even if it is still in use.
+     * @since 3.0.2
+     */
+    public long getMaximumSessionLifetime() {
+        return maximumSessionLifetime;
+    }
+
+    /**
+     * Sets the time in milliseconds after which a session expires even if it is still in use.
+     * <p/>
+     * The {@link #getGlobalSessionTimeout() session timeout} only ends sessions that are idle.  Whoever has got hold of a
+     * session ID can keep that session open with one request from time to time.  This setting limits how long that is
+     * possible, the user has to log in again after it.
+     *
+     * @param maximumSessionLifetime the time in milliseconds, or a negative value for no limit.
+     * @see #getMaximumSessionLifetime()
+     * @since 3.0.2
+     */
+    public void setMaximumSessionLifetime(long maximumSessionLifetime) {
+        this.maximumSessionLifetime = maximumSessionLifetime;
+    }
+
     @Override
     protected final Session doGetSession(final SessionKey key) throws InvalidSessionException {
         enableSessionValidationIfNecessary();
@@ -140,6 +180,7 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
     protected void validate(Session session, SessionKey key) throws InvalidSessionException {
         try {
             doValidate(session);
+            validateLifetime(session);
         } catch (ExpiredSessionException ese) {
             try {
                 onExpiration(session, ese, key);
@@ -197,6 +238,16 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
                     + "Please either implement this interface in your session implementation or override the "
                     + AbstractValidatingSessionManager.class.getName() + ".doValidate(Session) method to perform validation.";
             throw new IllegalStateException(msg);
+        }
+    }
+
+    private void validateLifetime(Session session) throws ExpiredSessionException {
+        long lifetime = getMaximumSessionLifetime();
+        Date start = session.getStartTimestamp();
+        if (lifetime >= 0 && start != null && System.currentTimeMillis() - start.getTime() > lifetime) {
+            throw new ExpiredSessionException("Session with id [" + session.getId() + "] has expired. "
+                    + "It was started at " + start + " and the maximum session lifetime is set to "
+                    + lifetime / MILLIS_PER_SECOND + " seconds.");
         }
     }
 
