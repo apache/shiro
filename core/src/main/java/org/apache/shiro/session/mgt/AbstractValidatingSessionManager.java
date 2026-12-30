@@ -49,7 +49,7 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
     /**
      * The default for {@link #getMaximumSessionLifetime()}: only the idle timeout ends a session.
      *
-     * @since 3.0.2
+     * @since 3.0.3
      */
     public static final long NO_MAXIMUM_SESSION_LIFETIME = -1;
 
@@ -126,7 +126,7 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
      * </ul>
      *
      * @return the time in milliseconds after which a session expires even if it is still in use.
-     * @since 3.0.2
+     * @since 3.0.3
      */
     public long getMaximumSessionLifetime() {
         return maximumSessionLifetime;
@@ -141,7 +141,7 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
      *
      * @param maximumSessionLifetime the time in milliseconds, or a negative value for no limit.
      * @see #getMaximumSessionLifetime()
-     * @since 3.0.2
+     * @since 3.0.3
      */
     public void setMaximumSessionLifetime(long maximumSessionLifetime) {
         this.maximumSessionLifetime = maximumSessionLifetime;

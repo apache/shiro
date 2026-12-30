@@ -73,7 +73,7 @@ public class ServletContainerSessionManager implements WebSessionManager {
      * </ul>
      *
      * @return the time in milliseconds after which a session expires even if it is still in use.
-     * @since 3.0.2
+     * @since 3.0.3
      */
     public long getMaximumSessionLifetime() {
         return maximumSessionLifetime;
@@ -87,7 +87,7 @@ public class ServletContainerSessionManager implements WebSessionManager {
      *
      * @param maximumSessionLifetime the time in milliseconds, or a negative value for no limit.
      * @see AbstractValidatingSessionManager#setMaximumSessionLifetime(long)
-     * @since 3.0.2
+     * @since 3.0.3
      */
     public void setMaximumSessionLifetime(long maximumSessionLifetime) {
         this.maximumSessionLifetime = maximumSessionLifetime;
