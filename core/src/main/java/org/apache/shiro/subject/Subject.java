@@ -32,6 +32,7 @@ import org.apache.shiro.lang.util.StringUtils;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 
 /**
@@ -257,6 +258,19 @@ public interface Subject {
      * @return {@code true} if this Subject has the specified role, {@code false} otherwise.
      */
     boolean hasRole(String roleIdentifier);
+
+    /**
+     * Returns the roles assigned to this Subject, or an empty set if this Subject is anonymous.
+     * <p/>
+     * Realms that cannot list roles, for example ones that check each role against a remote system, do not
+     * contribute to the result, so it may be incomplete when such realms are configured.
+     *
+     * @return the role identifiers assigned to this Subject, never {@code null}.
+     * @since 3.1.0
+     */
+    default Set<String> getRoles() {
+        return Set.of();
+    }
 
     /**
      * Checks if this Subject has the specified roles, returning a boolean array indicating

@@ -21,7 +21,10 @@ package org.apache.shiro.util;
 import org.apache.shiro.lang.util.StringUtils;
 import org.junit.jupiter.api.Test;
 
+import java.text.ParseException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * @since 0.9
@@ -119,6 +122,11 @@ public class StringUtilsTest {
         assertThat(split[1]).isEqualTo("\"we, play");
         assertThat(split[2]).isEqualTo("a");
         assertThat(split[3]).isEqualTo("\"game?");
+    }
+
+    @Test
+    void splitKeyValueEmptyValueThrowsParseException() {
+        assertThatThrownBy(() -> StringUtils.splitKeyValue("key=")).isInstanceOf(ParseException.class);
     }
 
 }

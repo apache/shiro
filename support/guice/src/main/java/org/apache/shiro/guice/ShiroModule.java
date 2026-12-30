@@ -194,7 +194,7 @@ public abstract class ShiroModule extends PrivateModule implements Destroyable {
      * @throws Exception
      */
     @Override
-    public final void destroy() {
+    public final synchronized void destroy() {
         for (Destroyable destroyable : destroyables) {
             try {
                 destroyable.destroy();
@@ -204,7 +204,7 @@ public abstract class ShiroModule extends PrivateModule implements Destroyable {
         }
     }
 
-    public void add(Destroyable destroyable) {
+    public synchronized void add(Destroyable destroyable) {
         this.destroyables.add(destroyable);
     }
 

@@ -92,8 +92,8 @@
                             org.apache.shiro.config*;version="${shiro.osgi.importRange}",
                             org.apache.shiro.crypto*;version="${shiro.osgi.importRange}",
                             org.apache.shiro.event*;version="${shiro.osgi.importRange}",
-                            org.apache.commons.beanutils*;resolution:=optional,
-                            org.apache.commons.configuration2*;resolution:=optional,
+                            org.apache.commons.beanutils2*;resolution:=optional,
+                            org.apache.commons.text*;resolution:=optional,
                             *
                         </Import-Package>
                         <DynamicImport-Package>
@@ -154,7 +154,7 @@
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
-            <artifactId>commons-configuration2</artifactId>
+            <artifactId>commons-text</artifactId>
             <optional>true</optional>
         </dependency>
 

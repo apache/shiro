@@ -31,6 +31,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.apache.shiro.ee.filters.FormResubmitSupport.HttpMethod;
 
 @ExtendWith(MockitoExtension.class)
 class FormResubmitDispatchTest {
@@ -69,7 +70,7 @@ class FormResubmitDispatchTest {
         doAnswer(invocation -> {
             HttpServletRequest replay = invocation.getArgument(0);
             HttpServletResponse captured = invocation.getArgument(1);
-            assertThat(replay.getMethod()).isEqualTo("POST");
+            assertThat(replay.getMethod()).isEqualTo(HttpMethod.POST);
             assertThat(replay.getParameter("jakarta.faces.ViewState")).isEqualTo("123:456");
             assertThat(replay.getParameter("name")).isEqualTo("Jack & Jill");
             assertThat(FormResubmitRequest.isResubmit(replay)).isTrue();

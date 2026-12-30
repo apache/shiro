@@ -99,4 +99,13 @@ public class IpAddressMatcherTests {
         assertThat(matcher.matches(ipv6Address)).isTrue();
         assertThat(matcher.matches("fe80::21f:5bff:fe33:bd69")).isFalse();
     }
+
+    @Test
+    void nullAndBlankInputsAreRejected() {
+        for (String input : new String[] {null, "", "   "}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> new IpAddressMatcher(input));
+            assertThat(new IpAddressMatcher("127.0.0.1").matches(input)).isFalse();
+            assertThat(new IpAddressMatcher("0.0.0.0/0").matches(input)).isFalse();
+        }
+    }
 }

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.apache.shiro.ee.filters.FormResubmitSupport.HttpMethod;
 
 /**
  * OmniFaces {@code @ViewScoped} unload requests must not become the saved request
@@ -42,7 +43,7 @@ class UnloadRequestTest {
 
     @Test
     void regularPostIsNotUnload() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
 
         assertThat(isUnloadRequest(request)).isFalse();
         verify(request, never()).getReader();
@@ -50,7 +51,7 @@ class UnloadRequestTest {
 
     @Test
     void unloadIsAnsweredWithNoContent() throws Exception {
-        when(request.getMethod()).thenReturn("POST");
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
         when(request.getQueryString()).thenReturn("a=b&omnifaces.event=unload");
 
         new AuthenticationFilterDelegate(methods).saveRequestAndRedirectToLogin(request, response);

@@ -25,6 +25,7 @@ import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.SessionTrackingMode;
 import jakarta.servlet.annotation.WebListener;
 
+import org.apache.shiro.lang.util.Assert;
 import org.apache.shiro.web.env.EnvironmentLoader;
 import org.apache.shiro.web.env.WebEnvironment;
 import org.omnifaces.util.Faces;
@@ -36,6 +37,12 @@ import static org.apache.shiro.ee.listeners.IniEnvironment.hasFacesContext;
  */
 @WebListener
 public class EnvironmentLoaderListener extends EnvironmentLoader implements ServletContextListener {
+    public static final String FORM_RESUBMIT_DISABLED_PARAM = "org.apache.shiro.form-resubmit.disabled";
+    public static final String FORM_RESUBMIT_ANONYMOUS_DISABLED_PARAM = "org.apache.shiro.form-resubmit.anonymous.disabled";
+    public static final String FORM_RESUBMIT_SECURE_COOKIES = "org.apache.shiro.form-resubmit.secure-cookies";
+    public static final String FORM_RESUBMIT_MAX_SIZE_PARAM = "org.apache.shiro.form-resubmit.max-size";
+    public static final String FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM =
+            "org.apache.shiro.form-resubmit.ajax-render-all.disabled";
     static final String SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM =
             "org.apache.shiro.ee.session-tracking-configuration.disabled";
     static final String SHIRO_EE_DISABLE_SECURE_SESSION_COOKIE_PARAM =
@@ -46,11 +53,7 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
     private static final String SHIRO_EE_X_FORWARDED_PROTO_DISABLED_PARAM = "org.apache.shiro.ee.x-forwarded-proto.disabled";
     private static final String SHIRO_EE_DISABLE_CHAR_ENCODING_PARAM = "org.apache.shiro.ee.disable-character-encoding";
     private static final String SHIRO_EE_CHAR_ENCODING_PARAM = "org.apache.shiro.ee.character-encoding";
-    private static final String FORM_RESUBMIT_DISABLED_PARAM = "org.apache.shiro.form-resubmit.disabled";
-    private static final String FORM_RESUBMIT_ANONYMOUS_DISABLED_PARAM = "org.apache.shiro.form-resubmit.anonymous.disabled";
-    private static final String FORM_RESUBMIT_SECURE_COOKIES = "org.apache.shiro.form-resubmit.secure-cookies";
-    private static final String FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM =
-            "org.apache.shiro.form-resubmit.ajax-render-all.disabled";
+    private static final int DEFAULT_FORM_RESUBMIT_MAX_SIZE = 256 * 1024;
     private static final String SHIRO_WEB_DISABLE_PRINCIPAL_PARAM = "org.apache.shiro.web.disable-principal";
 
     public static boolean isShiroEEDisabled(ServletContext ctx) {
@@ -95,6 +98,15 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
         return Boolean.TRUE.equals(ctx.getAttribute(FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM));
     }
 
+    /**
+     * @param ctx servlet context
+     * @return the largest form body, in bytes, that is saved for replay after login
+     */
+    public static int getFormResubmitMaxSize(ServletContext ctx) {
+        return ctx.getAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM) instanceof Integer maxSize
+                ? maxSize : DEFAULT_FORM_RESUBMIT_MAX_SIZE;
+    }
+
     public static boolean isServletNoPrincipal(ServletContext ctx) {
         return Boolean.TRUE.equals(ctx.getAttribute(SHIRO_WEB_DISABLE_PRINCIPAL_PARAM));
     }
@@ -124,6 +136,12 @@ public class EnvironmentLoaderListener extends EnvironmentLoader implements Serv
             sce.getServletContext().setAttribute(FORM_RESUBMIT_SECURE_COOKIES, Boolean.FALSE);
         }
         copyBooleanInitParameter(sce.getServletContext(), FORM_RESUBMIT_AJAX_RENDER_ALL_DISABLED_PARAM);
+        Optional.ofNullable(sce.getServletContext().getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM))
+                .map(Integer::valueOf)
+                .ifPresent(maxSize -> {
+                    Assert.isTrue(maxSize >= 0, FORM_RESUBMIT_MAX_SIZE_PARAM + " must not be negative");
+                    sce.getServletContext().setAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM, maxSize);
+                });
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_WEB_DISABLE_PRINCIPAL_PARAM);
         copyBooleanInitParameter(sce.getServletContext(), SHIRO_EE_DISABLE_CHAR_ENCODING_PARAM);
         if (sce.getServletContext().getInitParameter(SHIRO_EE_CHAR_ENCODING_PARAM) != null) {

@@ -74,13 +74,7 @@ public class IpFilter extends AuthorizationFilter {
      * the IP source.
      */
     public void setAuthorizedIps(String authorizedIps) {
-        String[] ips = StringUtils.tokenizeToStringArray(authorizedIps, ", \t");
-        if (ips != null && ips.length > 0) {
-            authorizedIpMatchers = new ArrayList<IpAddressMatcher>();
-            for (String ip : ips) {
-                authorizedIpMatchers.add(new IpAddressMatcher(ip));
-            }
-        }
+        authorizedIpMatchers = parseIpMatchers(authorizedIps);
     }
 
     /**
@@ -89,13 +83,19 @@ public class IpFilter extends AuthorizationFilter {
      * should be blocked.
      */
     public void setDeniedIps(String deniedIps) {
-        String[] ips = StringUtils.tokenizeToStringArray(deniedIps, ", \t");
-        if (ips != null && ips.length > 0) {
-            deniedIpMatchers = new ArrayList<IpAddressMatcher>();
-            for (String ip : ips) {
-                deniedIpMatchers.add(new IpAddressMatcher(ip));
-            }
+        deniedIpMatchers = parseIpMatchers(deniedIps);
+    }
+
+    private static List<IpAddressMatcher> parseIpMatchers(String ipList) {
+        String[] ips = StringUtils.tokenizeToStringArray(ipList, ", \t");
+        if (ips == null || ips.length == 0) {
+            return Collections.emptyList();
         }
+        List<IpAddressMatcher> matchers = new ArrayList<>(ips.length);
+        for (String ip : ips) {
+            matchers.add(new IpAddressMatcher(ip));
+        }
+        return matchers;
     }
 
     public void setIpSource(IpSource source) {

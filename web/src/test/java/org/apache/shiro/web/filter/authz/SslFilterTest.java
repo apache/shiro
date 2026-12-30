@@ -77,6 +77,8 @@ public class SslFilterTest {
             }
         });
 
+        expect(request.isSecure()).andReturn(true).anyTimes();
+        replay(request);
         replay(response);
     }
 
@@ -104,6 +106,18 @@ public class SslFilterTest {
         String expected = "max-age=" + 7776000 + "; includeSubDomains";
 
         assertThat(response.getHeader(HTTP_HEADER)).isEqualTo(expected);
+    }
+
+    @Test
+    void testHstsNotSentOverInsecureRequest() {
+        HttpServletRequest insecureRequest = createNiceMock(HttpServletRequest.class);
+        expect(insecureRequest.isSecure()).andReturn(false).anyTimes();
+        replay(insecureRequest);
+
+        sslFilter.getHsts().setEnabled(true);
+        sslFilter.postHandle(insecureRequest, response);
+
+        assertThat(response.getHeader(HTTP_HEADER)).isNull();
     }
 
 }

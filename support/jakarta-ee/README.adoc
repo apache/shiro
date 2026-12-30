@@ -64,7 +64,7 @@ Limitations:
   intercepted when the optional `shiro-ejb` module is added to the application. Without it, annotate the EJB class directly;
 * `final` classes cannot be intercepted.
 
-== Form resubmission
+== Form replay
 
 After a login flow, saved forms are replayed within the current web application
 using `RequestDispatcher.forward`, without an outbound HTTP connection. The
@@ -90,6 +90,10 @@ Captured state from failed attempts is discarded instead
 of applied to the login response, preserving its session cookies.
 Saved form data is decoded with the request's character encoding, falling back
 to the servlet context's and then UTF-8.
+
+Very large forms are not saved, and the user is only sent to the login page.
+Set the `org.apache.shiro.form-resubmit.max-size` context parameter to change
+the limit, in bytes.
 
 A Faces Ajax request with an expired server-side view stays an Ajax request and
 continues through the normal lifecycle without a full page refresh. The rebuilt
@@ -119,7 +123,7 @@ session.
 
 Set the `org.apache.shiro.form-resubmit.anonymous.disabled` context parameter
 to `true` to limit this to remembered subjects, or
-`org.apache.shiro.form-resubmit.disabled` to turn off form resubmission
+`org.apache.shiro.form-resubmit.disabled` to turn off form replay
 entirely.
 
 === Letting the user know, and letting the user opt out
@@ -165,9 +169,9 @@ new external request. Saved targets must be within the current context;
 servlet-private `WEB-INF` and `META-INF` resources cannot be replay targets.
 Response `reset()` does not support switching between a writer and an output stream.
 
-Resubmission is best-effort. Replays are buffered, so if the forward fails or
+Replay is best-effort. Replays are buffered, so if the forward fails or
 the target doesn't answer with `200` or `302`, the fault is logged and the user
-is simply redirected to the saved request without the form being resubmitted.
+is simply redirected to the saved request without the form being replayed.
 
 The old `org.apache.shiro.form-resubmit-host`,
 `org.apache.shiro.form-resubmit-port`, and form-resubmit blacklist settings are

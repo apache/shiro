@@ -1,0 +1,34 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.crypto.hash.DefaultHashService",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.hash.format.Base64Format",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.hash.format.DefaultHashFormatFactory",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.hash.format.HexFormat",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.hash.format.Shiro1CryptFormat",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    },
+    {
+      "type": "org.apache.shiro.crypto.hash.format.Shiro2CryptFormat",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    }
+  ]
+}

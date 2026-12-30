@@ -229,7 +229,7 @@ public class RedirectView {
         }
 
         // If there aren't already some parameters, we need a "?".
-        boolean first = (getUrl().indexOf('?') < 0);
+        boolean first = (targetUrl.indexOf("?") < 0);
         Map<String, ?> queryProps = queryProperties(model);
 
         if (queryProps != null) {

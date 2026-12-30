@@ -30,10 +30,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-import org.apache.commons.beanutils.BeanUtilsBean;
-import org.apache.commons.beanutils.ConvertUtilsBean;
-import org.apache.commons.beanutils.FluentPropertyBeanIntrospector;
-import org.apache.commons.beanutils.SuppressPropertiesBeanIntrospector;
+import org.apache.commons.beanutils2.BeanUtilsBean;
+import org.apache.commons.beanutils2.ConvertUtilsBean;
+import org.apache.commons.beanutils2.FluentPropertyBeanIntrospector;
+import org.apache.commons.beanutils2.PropertyUtilsBean;
+import org.apache.commons.beanutils2.SuppressPropertiesBeanIntrospector;
 import org.apache.shiro.lang.codec.Base64;
 import org.apache.shiro.lang.codec.Hex;
 import org.apache.shiro.config.ConfigurationException;
@@ -126,15 +127,15 @@ public class ReflectionBuilder {
         // SHIRO-739
         beanUtilsBean = new BeanUtilsBean(new ConvertUtilsBean() {
             @Override
-            @SuppressWarnings("unchecked")
-            public Object convert(String value, Class<?> clazz) {
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            public <R> Object convert(String value, Class<R> clazz) {
                 if (clazz.isEnum()) {
                     return Enum.valueOf((Class<Enum>) clazz, value);
                 } else {
                     return super.convert(value, clazz);
                 }
             }
-        });
+        }, new PropertyUtilsBean());
         beanUtilsBean.getPropertyUtils().addBeanIntrospector(SuppressPropertiesBeanIntrospector.SUPPRESS_CLASS);
         beanUtilsBean.getPropertyUtils().addBeanIntrospector(new FluentPropertyBeanIntrospector());
 
@@ -780,7 +781,7 @@ public class ReflectionBuilder {
 
     private Interpolator createInterpolator() {
 
-        if (ClassUtils.isAvailable("org.apache.commons.configuration2.interpol.ConfigurationInterpolator")) {
+        if (ClassUtils.isAvailable("org.apache.commons.text.StringSubstitutor")) {
             return new CommonsInterpolator();
         }
 

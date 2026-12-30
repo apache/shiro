@@ -42,8 +42,8 @@
                 <!-- BeanUtils is for ini config - this simple command line program
                      does not init a shiro environment, so we don't need it: -->
                 <exclusion>
-                    <groupId>commons-beanutils</groupId>
-                    <artifactId>commons-beanutils</artifactId>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-beanutils2</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

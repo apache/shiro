@@ -22,6 +22,7 @@ import org.apache.shiro.subject.PrincipalCollection;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * An <tt>Authorizer</tt> performs authorization (access control) operations for any given Subject
@@ -209,6 +210,20 @@ public interface Authorizer {
      * @return <tt>true</tt> if the corresponding subject has the specified role, <tt>false</tt> otherwise.
      */
     boolean hasRole(PrincipalCollection subjectPrincipal, String roleIdentifier);
+
+    /**
+     * Returns the roles assigned to the corresponding Subject/user.
+     * <p/>
+     * Not every implementation can list roles, for example one that checks each role against a remote system.
+     * Such implementations return an empty set, so the result may be incomplete when they are in use.
+     *
+     * @param subjectPrincipal the application-specific subject/user identifier.
+     * @return the role identifiers assigned to the corresponding subject, never {@code null}.
+     * @since 3.1.0
+     */
+    default Set<String> getRoles(PrincipalCollection subjectPrincipal) {
+        return Set.of();
+    }
 
     /**
      * Checks if the corresponding Subject/user has the specified roles, returning a boolean array indicating

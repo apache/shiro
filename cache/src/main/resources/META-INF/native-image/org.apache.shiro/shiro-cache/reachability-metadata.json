@@ -1,0 +1,9 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.cache.MemoryConstrainedCacheManager",
+      "allDeclaredConstructors": true,
+      "allPublicMethods": true
+    }
+  ]
+}

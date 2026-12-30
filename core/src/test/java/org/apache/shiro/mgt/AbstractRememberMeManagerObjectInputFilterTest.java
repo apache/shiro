@@ -19,9 +19,10 @@
 package org.apache.shiro.mgt;
 
 import org.apache.shiro.config.Ini;
-import org.apache.shiro.ini.IniSecurityManagerFactory;
+import org.apache.shiro.env.BasicIniEnvironment;
 import org.apache.shiro.lang.io.DefaultSerializer;
 import org.apache.shiro.lang.io.Serializer;
+import org.apache.shiro.lang.util.LifecycleUtils;
 import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.Subject;
@@ -189,20 +190,19 @@ class AbstractRememberMeManagerObjectInputFilterTest {
     @Test
     void testAllowedPrincipalClassesCanBeConfiguredInIni() {
         String classes = CustomPrincipal.class.getName() + ", " + NestedCustomPrincipal.class.getName();
-        Ini ini = new Ini();
+        var ini = new Ini();
         ini.setSectionProperty("main", "rememberMe", InMemoryRememberMeManager.class.getName());
         ini.setSectionProperty("main", "securityManager", DefaultSecurityManager.class.getName());
         ini.setSectionProperty("main", "securityManager.rememberMeManager", "$rememberMe");
         ini.setSectionProperty("main", "securityManager.rememberMeManager.allowedPrincipalClasses", classes);
-        IniSecurityManagerFactory factory = new IniSecurityManagerFactory(ini);
+        var environment = new BasicIniEnvironment(ini);
         try {
-            DefaultSecurityManager securityManager = (DefaultSecurityManager) factory.getInstance();
-            InMemoryRememberMeManager rememberMeManager =
-                    (InMemoryRememberMeManager) securityManager.getRememberMeManager();
+            var securityManager = environment.getObject("securityManager", DefaultSecurityManager.class);
+            var rememberMeManager = (InMemoryRememberMeManager) securityManager.getRememberMeManager();
             assertThat(rememberMeManager.getAllowedPrincipalClasses()).isEqualTo(classes);
             assertCustomPrincipalRoundTrips(rememberMeManager);
         } finally {
-            factory.destroy();
+            LifecycleUtils.destroy(environment);
         }
     }
 

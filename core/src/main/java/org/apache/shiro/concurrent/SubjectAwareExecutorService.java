@@ -84,12 +84,12 @@ public class SubjectAwareExecutorService extends SubjectAwareExecutor implements
 
     @Override
     public void setTargetExecutor(Executor targetExecutor) {
-        if (!(targetExecutor instanceof ExecutorService)) {
+        if (!(targetExecutor instanceof ExecutorService executorService)) {
             String msg = "The " + getClass().getName() + " implementation only accepts "
                     + ExecutorService.class.getName() + " target instances.";
             throw new IllegalArgumentException(msg);
         }
-        super.setTargetExecutor(targetExecutor);
+        setTargetExecutorService(executorService);
     }
 
     @Override

@@ -19,6 +19,7 @@
 package org.apache.shiro.crypto.hash.format;
 
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * An enum representing Shiro's default provided {@link HashFormat} implementations.
@@ -31,32 +32,38 @@ public enum ProvidedHashFormat {
      * Value representing the {@link HexFormat} implementation.
      */
     @Deprecated
-    HEX(HexFormat.class),
+    HEX(HexFormat.class, HexFormat::new),
 
     /**
      * Value representing the {@link Base64Format} implementation.
      */
     @Deprecated
-    BASE64(Base64Format.class),
+    BASE64(Base64Format.class, Base64Format::new),
 
     /**
      * Value representing the {@link Shiro1CryptFormat} implementation.
      */
-    SHIRO1(Shiro1CryptFormat.class),
+    SHIRO1(Shiro1CryptFormat.class, Shiro1CryptFormat::new),
 
     /**
      * Value representing the {@link Shiro2CryptFormat} implementation.
      */
-    SHIRO2(Shiro2CryptFormat.class);
+    SHIRO2(Shiro2CryptFormat.class, Shiro2CryptFormat::new);
 
     private final Class<? extends HashFormat> clazz;
+    private final Supplier<? extends HashFormat> supplier;
 
-    ProvidedHashFormat(final Class<? extends HashFormat> clazz) {
+    ProvidedHashFormat(final Class<? extends HashFormat> clazz, final Supplier<? extends HashFormat> supplier) {
         this.clazz = clazz;
+        this.supplier = supplier;
     }
 
     Class<? extends HashFormat> getHashFormatClass() {
         return this.clazz;
+    }
+
+    HashFormat newInstance() {
+        return this.supplier.get();
     }
 
     public static ProvidedHashFormat byId(final String id) {
