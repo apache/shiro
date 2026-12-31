@@ -47,9 +47,31 @@ import java.util.Optional;
  */
 public class LdapCredentialsMatcher extends SimpleCredentialsMatcher {
 
-    private static final int HASH_ITERATIONS = 1000;
+    private static final int DEFAULT_HASH_ITERATIONS = 1000;
 
     private final RandomNumberGenerator saltGenerator = new SecureRandomNumberGenerator();
+    private int hashIterations = DEFAULT_HASH_ITERATIONS;
+
+    /**
+     * Returns the number of iterations used to hash a password before it is cached.
+     *
+     * @return the number of hash iterations
+     */
+    public int getHashIterations() {
+        return hashIterations;
+    }
+
+    /**
+     * Sets the number of iterations used to hash a password before it is cached.  The default is {@code 1000}, and values
+     * below 1 are treated as 1.
+     * <p/>
+     * Entries that are already in the cache keep their own number of iterations and still match.
+     *
+     * @param hashIterations the number of hash iterations
+     */
+    public void setHashIterations(int hashIterations) {
+        this.hashIterations = Math.max(hashIterations, 1);
+    }
 
     @Override
     public boolean doCredentialsMatch(AuthenticationToken token, AuthenticationInfo info) {
@@ -80,6 +102,6 @@ public class LdapCredentialsMatcher extends SimpleCredentialsMatcher {
                 .map(ByteSource.Util::bytes)
                 .filter(password -> equals(getCredentials(token), password))
                 .map(password -> new SimpleHash(Sha256Hash.ALGORITHM_NAME, password, saltGenerator.nextBytes(),
-                        HASH_ITERATIONS));
+                        getHashIterations()));
     }
 }

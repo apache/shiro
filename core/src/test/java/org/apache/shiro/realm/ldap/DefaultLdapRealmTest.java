@@ -192,6 +192,24 @@ public class DefaultLdapRealmTest {
     }
 
     @Test
+    void hashIterationsAreConfigurable() throws NamingException {
+        Map<Object, AuthenticationInfo> cache = enableAuthenticationCaching(realm);
+        LdapContextFactory factory = expectBinds(realm, 2);
+        var matcher = (LdapCredentialsMatcher) realm.getCredentialsMatcher();
+
+        matcher.setHashIterations(5);
+        realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "secret"));
+        matcher.setHashIterations(0);
+        realm.getAuthenticationInfo(new UsernamePasswordToken("jdoe", "secret"));
+
+        assertThat(((Hash) cache.get("jsmith").getCredentials()).getIterations()).isEqualTo(5);
+        assertThat(((Hash) cache.get("jdoe").getCredentials()).getIterations()).isEqualTo(1);
+        // the entry that was cached with another number of iterations still matches
+        realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "secret"));
+        verify(factory);
+    }
+
+    @Test
     void plaintextEntryThatIsAlreadyCachedStillMatches() throws NamingException {
         Map<Object, AuthenticationInfo> cache = enableAuthenticationCaching(realm);
         LdapContextFactory factory = expectBinds(realm, 0);

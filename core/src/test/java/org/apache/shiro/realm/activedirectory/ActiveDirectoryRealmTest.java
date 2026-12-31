@@ -232,7 +232,7 @@ public class ActiveDirectoryRealmTest {
         var activeDirectoryRealm = new ActiveDirectoryRealm();
         LdapContextFactory factory = createMock(LdapContextFactory.class);
         // the second and third attempt are answered from the cache
-        expect(factory.getLdapContext(eq((Object) USERNAME), eq((Object) PASSWORD)))
+        expect(factory.getLdapContext(eq(USERNAME), eq(PASSWORD)))
                 .andReturn(createNiceMock(LdapContext.class)).once();
         replay(factory);
         activeDirectoryRealm.setLdapContextFactory(factory);
