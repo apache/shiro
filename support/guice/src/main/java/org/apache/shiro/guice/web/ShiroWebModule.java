@@ -24,6 +24,7 @@ import com.google.inject.TypeLiteral;
 import com.google.inject.binder.AnnotatedBindingBuilder;
 import com.google.inject.name.Names;
 import com.google.inject.servlet.ServletModule;
+import org.apache.shiro.authz.aop.AuthorizingAnnotationHandler.AuthorizationConfigPolicy;
 import org.apache.shiro.config.ConfigurationException;
 import org.apache.shiro.env.Environment;
 import org.apache.shiro.guice.ShiroModule;
@@ -54,6 +55,7 @@ import org.apache.shiro.web.session.mgt.ServletContainerSessionManager;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.ServletContext;
+import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -195,6 +197,10 @@ public abstract class ShiroWebModule extends ShiroModule {
         // At the same time build a map to return with Path -> Key[]
         Map<String, Key<? extends Filter>[]> resultConfigMap = new LinkedHashMap<String, Key<? extends Filter>[]>();
 
+        // validated separately from the path filters, because a path may override the config of a global filter
+        List<FilterConfig<? extends Filter>> globalFilters = this.globalFilters();
+        validateRepeatedFilters("global filters", globalFilters);
+
         for (Map.Entry<String, FilterConfig<? extends Filter>[]> filterChain : filterChains.entrySet()) {
 
             String path = filterChain.getKey();
@@ -202,8 +208,8 @@ public abstract class ShiroWebModule extends ShiroModule {
             // collect the keys used for this path
             List<Key<? extends Filter>> keysForPath = new ArrayList<Key<? extends Filter>>();
 
-            List<FilterConfig<? extends Filter>> globalFilters = this.globalFilters();
             FilterConfig<? extends Filter>[] pathFilters = filterChain.getValue();
+            validateRepeatedFilters(path, Arrays.asList(pathFilters));
 
             // merge the global filters and the path specific filters
             List<FilterConfig<? extends Filter>> filterConfigs = new ArrayList<>(globalFilters.size() + pathFilters.length);
@@ -251,6 +257,10 @@ public abstract class ShiroWebModule extends ShiroModule {
         return resultConfigMap;
     }
 
+    private static void validateRepeatedFilters(String chainName, List<FilterConfig<? extends Filter>> filterConfigs) {
+        AuthorizationConfigPolicy.validateRepeatedFilters(chainName, filterConfigs.stream()
+                .map(filter -> new SimpleImmutableEntry<>(filter.getKey(), filter.getConfigValue())).toList());
+    }
 
     private <T extends PathMatchingFilter> void bindPathMatchingFilter(Key<T> filterKey, Map<String, String> configs) {
         bind(filterKey).toProvider(new PathMatchingFilterProvider<T>(filterKey, configs)).asEagerSingleton();

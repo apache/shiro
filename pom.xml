@@ -496,6 +496,7 @@
                                 <exclude>org.apache.shiro.subject.SimplePrincipalMap</exclude>
                                 <exclude>org.apache.shiro.cdi.ShiroSecurityInterceptor</exclude>
                                 <exclude>org.apache.shiro.config.ogdl.CommonsInterpolator#getConfigurationInterpolator()</exclude>
+                                <exclude>org.apache.shiro.web.filter.mgt.DefaultFilterChainManager#toNameConfigPair(java.lang.String)</exclude>
                             </excludes>
                         </parameter>
                     </configuration>
