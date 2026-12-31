@@ -34,6 +34,10 @@ import org.junit.jupiter.api.Test;
 import javax.naming.NamingException;
 import javax.naming.ldap.LdapContext;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -206,6 +210,26 @@ public class DefaultLdapRealmTest {
         assertThat(((Hash) cache.get("jdoe").getCredentials()).getIterations()).isEqualTo(1);
         // the entry that was cached with another number of iterations still matches
         realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "secret"));
+        verify(factory);
+    }
+
+    @Test
+    void cachedEntryCanBeSerialized() throws NamingException, IOException, ClassNotFoundException {
+        Map<Object, AuthenticationInfo> cache = enableAuthenticationCaching(realm);
+        LdapContextFactory factory = expectBinds(realm, 1);
+        realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "secret"));
+
+        var bytes = new ByteArrayOutputStream();
+        try (var output = new ObjectOutputStream(bytes)) {
+            output.writeObject(cache.get("jsmith"));
+        }
+        try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            cache.put("jsmith", (AuthenticationInfo) input.readObject());
+        }
+
+        realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "secret"));
+        assertThatExceptionOfType(IncorrectCredentialsException.class).isThrownBy(() ->
+                realm.getAuthenticationInfo(new UsernamePasswordToken("jsmith", "wrong")));
         verify(factory);
     }
 
