@@ -20,6 +20,8 @@ package org.apache.shiro.authz.aop;
 
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -73,6 +75,9 @@ public abstract class AuthorizingAnnotationHandler extends AnnotationHandler {
      * Such configuration performs no check, which is almost always a mistake. By default the configuration is
      * rejected with a {@link ConfigurationException} when the integration reads it at startup. If the
      * {@value #STRICT_PROPERTY} system property is {@code false}, a warning is logged and the legacy behavior is kept.
+     * <p/>
+     * The same applies to a filter chain that repeats a filter with a different configuration, because only the last
+     * configuration would be enforced.
      *
      * @since 3.0.2 (opt-in), strict by default since 3.1
      */
@@ -81,8 +86,8 @@ public abstract class AuthorizingAnnotationHandler extends AnnotationHandler {
          * System property controlling strict authorization configuration. Defaults to {@code true} when absent,
          * making empty authorization configuration fail at startup and making strict
          * {@link org.apache.shiro.authz.permission.WildcardPermission} parsing reject empty or blank permission parts
-         * and subparts, including trailing separators. Set it to {@code false} to only log a warning and keep the
-         * legacy behavior.
+         * and subparts, including trailing separators. Filter chains that repeat a filter with a different
+         * configuration fail at startup too. Set it to {@code false} to only log a warning and keep the legacy behavior.
          */
         private static final String STRICT_PROPERTY = "shiro.authz.strictConfig";
         @Getter @Setter
@@ -161,26 +166,26 @@ public abstract class AuthorizingAnnotationHandler extends AnnotationHandler {
          * throwing if {@link #isStrictParsing()} is set. A filter keeps a single configuration per chain, so only the
          * last one would be enforced: {@code roles[admin], roles[auditor]} would not check the {@code admin} role.
          *
-         * @param chainConfigs the configuration of each filter seen so far in the chain, updated by this method
-         * @param chainName    the name of the filter chain, for the message
-         * @param filter       the filter being added to the chain
-         * @param config       the chain-specific configuration of the filter, may be {@code null}
+         * @param chainName the name of the filter chain, for the message
+         * @param filters   the filters of the chain in order, each with its configuration, which may be {@code null}
          * @throws ConfigurationException if the configurations differ and {@link #isStrictParsing()} is set
          */
-        public static <T> void validateRepeatedFilter(Map<T, String> chainConfigs, String chainName,
-                                                      T filter, String config) {
-            boolean repeated = chainConfigs.containsKey(filter);
-            String previous = chainConfigs.put(filter, config);
-            if (!repeated || Objects.equals(previous, config)) {
-                return;
-            }
-            String msg = "Filter chain '" + chainName + "' configures the filter '" + filter + "' more than once, with '"
-                    + previous + "' and '" + config + "'. Only the last configuration is enforced. "
-                    + "Specify all values once, for example roles[admin,auditor]";
-            if (isStrictParsing()) {
-                throw new ConfigurationException(msg);
-            }
-            LOGGER.warn(msg);
+        public static void validateRepeatedFilters(String chainName, List<? extends Map.Entry<?, String>> filters) {
+            Map<Object, String> configs = new HashMap<>();
+            filters.forEach(filter -> {
+                boolean repeated = configs.containsKey(filter.getKey());
+                String previous = configs.put(filter.getKey(), filter.getValue());
+                if (!repeated || Objects.equals(previous, filter.getValue())) {
+                    return;
+                }
+                String msg = "Filter chain '" + chainName + "' configures the filter '" + filter.getKey()
+                        + "' more than once, with '" + previous + "' and '" + filter.getValue()
+                        + "'. Only the last configuration is enforced. Configure the filter once, with all the values";
+                if (isStrictParsing()) {
+                    throw new ConfigurationException(msg);
+                }
+                LOGGER.warn(msg);
+            });
         }
     }
 }

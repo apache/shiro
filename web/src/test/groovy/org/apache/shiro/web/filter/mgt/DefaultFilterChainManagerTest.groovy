@@ -51,12 +51,11 @@ class DefaultFilterChainManagerTest {
     void testToNameConfigPairNoBrackets() {
         def token = "foo"
 
-        String[] pair = manager.toNameConfigPair(token);
+        def pair = manager.toNameConfigPair(token);
 
         assertNotNull pair
-        assertEquals 2, pair.length
-        assertEquals "foo", pair[0]
-        assertNull pair[1]
+        assertEquals "foo", pair.key
+        assertNull pair.value
     }
 
     //SHIRO-205
@@ -64,12 +63,11 @@ class DefaultFilterChainManagerTest {
     void testToNameConfigPairWithEmptyBrackets() {
         def token = "foo[]"
 
-        String[] pair = manager.toNameConfigPair(token);
+        def pair = manager.toNameConfigPair(token);
 
         assertNotNull pair
-        assertEquals 2, pair.length
-        assertEquals "foo", pair[0]
-        assertNull pair[1]
+        assertEquals "foo", pair.key
+        assertNull pair.value
     }
 
     //SHIRO-205
@@ -77,12 +75,11 @@ class DefaultFilterChainManagerTest {
     void testToNameConfigPairWithPopulatedBrackets() {
         def token = "foo[bar, baz]"
 
-        String[] pair = manager.toNameConfigPair(token);
+        def pair = manager.toNameConfigPair(token);
 
         assertNotNull pair
-        assertEquals 2, pair.length
-        assertEquals "foo", pair[0]
-        assertEquals "bar, baz", pair[1]
+        assertEquals "foo", pair.key
+        assertEquals "bar, baz", pair.value
     }
 
     //SHIRO-205 - asserts backwards compatibility before SHIRO-205 was implemented:
@@ -90,12 +87,11 @@ class DefaultFilterChainManagerTest {
     void testToNameConfigPairWithNestedQuotesInBrackets() {
         def token = 'roles["guest, admin"]'
 
-        String[] pair = manager.toNameConfigPair(token);
+        def pair = manager.toNameConfigPair(token);
 
         assertNotNull pair
-        assertEquals 2, pair.length
-        assertEquals "roles", pair[0]
-        assertEquals "guest, admin", pair[1]
+        assertEquals "roles", pair.key
+        assertEquals "guest, admin", pair.value
     }
 
     //SHIRO-205 - asserts backwards compatibility before SHIRO-205 was implemented:
@@ -104,12 +100,11 @@ class DefaultFilterChainManagerTest {
     void testToNameConfigPairWithIndividualNestedQuotesInBrackets() {
         def token = 'roles["guest", "admin"]'
 
-        String[] pair = manager.toNameConfigPair(token);
+        def pair = manager.toNameConfigPair(token);
 
         assertNotNull pair
-        assertEquals 2, pair.length
-        assertEquals "roles", pair[0]
-        assertEquals '"guest", "admin"', pair[1]
+        assertEquals "roles", pair.key
+        assertEquals '"guest", "admin"', pair.value
     }
 
     //SHIRO-205

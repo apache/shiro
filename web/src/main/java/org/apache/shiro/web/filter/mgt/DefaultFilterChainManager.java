@@ -31,8 +31,9 @@ import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
+import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -175,18 +176,13 @@ public class DefaultFilterChainManager implements FilterChainManager {
         //
         //     { "authc", "roles[admin,user]", "perms[file:edit]" }
         //
-        String[] filterTokens = splitChainDefinition(chainDefinition);
-
         //each token is specific to each filter.
         //strip the name and extract any filter-specific config between brackets [ ]
-        //validate all of them before adding any, so that a rejected chain is not left partially created
-        List<String[]> nameConfigPairs = new ArrayList<>();
-        Map<String, String> filterConfigs = new HashMap<>();
-        for (String token : filterTokens) {
-            String[] nameConfigPair = toNameConfigPair(token);
-            AuthorizationConfigPolicy.validateRepeatedFilter(filterConfigs, chainName, nameConfigPair[0], nameConfigPair[1]);
-            nameConfigPairs.add(nameConfigPair);
-        }
+        List<Map.Entry<String, String>> filterConfigs = Arrays.stream(splitChainDefinition(chainDefinition))
+                .map(this::toNameConfigPair).toList();
+
+        //validate before adding any filter, so that a rejected chain is not left partially created
+        AuthorizationConfigPolicy.validateRepeatedFilters(chainName, filterConfigs);
 
         // first add each of global filters
         if (!CollectionUtils.isEmpty(globalFilterNames)) {
@@ -194,9 +190,7 @@ public class DefaultFilterChainManager implements FilterChainManager {
         }
 
         //now we have the filter names and (possibly null) path-specific configs.  Let's apply them:
-        for (String[] nameConfigPair : nameConfigPairs) {
-            addToChain(chainName, nameConfigPair[0], nameConfigPair[1]);
-        }
+        filterConfigs.forEach(filter -> addToChain(chainName, filter.getKey(), filter.getValue()));
     }
 
     /**
@@ -232,11 +226,11 @@ public class DefaultFilterChainManager implements FilterChainManager {
      *     </tr>
      *     <tr>
      *         <td>{@code foo}</td>
-     *         <td>returned[0] == {@code foo}<br/>returned[1] == {@code null}</td>
+     *         <td>key == {@code foo}<br/>value == {@code null}</td>
      *     </tr>
      *     <tr>
      *         <td>{@code foo[bar, baz]}</td>
-     *         <td>returned[0] == {@code foo}<br/>returned[1] == {@code bar, baz}</td>
+     *         <td>key == {@code foo}<br/>value == {@code bar, baz}</td>
      *     </tr>
      * </table>
      *
@@ -246,7 +240,7 @@ public class DefaultFilterChainManager implements FilterChainManager {
      * @see <a href="https://issues.apache.org/jira/browse/SHIRO-205">SHIRO-205</a>
      * @since 1.2
      */
-    protected String[] toNameConfigPair(String token) throws ConfigurationException {
+    protected Map.Entry<String, String> toNameConfigPair(String token) throws ConfigurationException {
 
         try {
             String[] pair = token.split("\\[", 2);
@@ -283,7 +277,7 @@ public class DefaultFilterChainManager implements FilterChainManager {
                 }
             }
 
-            return new String[] {name, config};
+            return new SimpleImmutableEntry<>(name, config);
 
         } catch (Exception e) {
             String msg = "Unable to parse filter chain definition token: " + token;

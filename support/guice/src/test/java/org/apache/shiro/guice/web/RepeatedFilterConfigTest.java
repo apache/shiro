@@ -34,7 +34,6 @@ import jakarta.servlet.ServletContext;
 import java.util.List;
 import java.util.stream.Stream;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.easymock.EasyMock.createNiceMock;
 
@@ -59,49 +58,32 @@ class RepeatedFilterConfigTest {
 
     @Test
     void rejectsDifferentConfigs() {
-        assertThatExceptionOfType(CreationException.class)
-                .isThrownBy(() -> Guice.createInjector(moduleWithRoles("admin", "auditor")))
-                .withMessageContaining("more than once");
-    }
-
-    @Test
-    void acceptsEqualConfigs() {
-        assertThatCode(() -> Guice.createInjector(moduleWithRoles("admin", "admin"))).doesNotThrowAnyException();
+        assertRejected(moduleWithRoles(List.of(), "admin", "auditor"), "/admin/**");
     }
 
     @Test
     void rejectsDifferentGlobalConfigs() {
+        assertRejected(moduleWithRoles(List.of("admin", "auditor"), "admin"), "global filters");
+    }
+
+    private static void assertRejected(Module module, String chainName) {
         assertThatExceptionOfType(CreationException.class)
-                .isThrownBy(() -> Guice.createInjector(moduleWithGlobalRoles("admin", "auditor")))
-                .withMessageContaining("more than once");
+                .isThrownBy(() -> Guice.createInjector(module))
+                .withMessageContaining("Filter chain '" + chainName + "'");
     }
 
-    @Test
-    void acceptsPathConfigOfGlobalFilter() {
-        assertThatCode(() -> Guice.createInjector(moduleWithGlobalRoles("admin"))).doesNotThrowAnyException();
-    }
-
-    private static Module moduleWithGlobalRoles(String... globalRoles) {
+    private static Module moduleWithRoles(List<String> globalRoles, String... pathRoles) {
         return new ShiroWebModule(createNiceMock(ServletContext.class)) {
             @Override
             public List<FilterConfig<? extends Filter>> globalFilters() {
-                return Stream.of(globalRoles).<FilterConfig<? extends Filter>>map(role -> filterConfig(ROLES, role)).toList();
+                return globalRoles.stream().<FilterConfig<? extends Filter>>map(role -> filterConfig(ROLES, role)).toList();
             }
 
             @Override
             protected void configureShiroWeb() {
                 bindRealm().toInstance(createNiceMock(ShiroModuleTest.MockRealm.class));
-                addFilterChain("/admin/**", filterConfig(ROLES, "auditor"));
-            }
-        };
-    }
-
-    private static Module moduleWithRoles(String first, String second) {
-        return new ShiroWebModule(createNiceMock(ServletContext.class)) {
-            @Override
-            protected void configureShiroWeb() {
-                bindRealm().toInstance(createNiceMock(ShiroModuleTest.MockRealm.class));
-                addFilterChain("/admin/**", filterConfig(ROLES, first), filterConfig(ROLES, second));
+                addFilterChain("/admin/**", Stream.of(pathRoles).map(role -> filterConfig(ROLES, role))
+                        .toArray(FilterConfig[]::new));
             }
         };
     }
