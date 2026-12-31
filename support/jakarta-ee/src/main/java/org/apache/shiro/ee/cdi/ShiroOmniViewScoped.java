@@ -17,7 +17,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import jakarta.inject.Scope;
+import jakarta.enterprise.context.NormalScope;
 
 /**
  * {@code @org.omnifaces.cdi.ViewScoped} interface that works with Shiro sessions
@@ -25,7 +25,7 @@ import jakarta.inject.Scope;
  * <p>
  * This is an internal class and should not be used by applications
  */
-@Scope
+@NormalScope(passivating = true)
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.FIELD})
 @interface ShiroOmniViewScoped {

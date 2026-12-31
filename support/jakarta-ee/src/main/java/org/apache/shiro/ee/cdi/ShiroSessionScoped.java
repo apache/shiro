@@ -17,13 +17,13 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import jakarta.inject.Scope;
+import jakarta.enterprise.context.NormalScope;
 
 /**
  * {@code @SessionScoped} interface that works with Shiro sessions
  * Primarily for plugging into Shiro destruction pipeline
  */
-@Scope
+@NormalScope(passivating = true)
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.FIELD})
 @interface ShiroSessionScoped {

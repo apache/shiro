@@ -18,6 +18,8 @@ import static org.apache.shiro.ee.filters.FormResubmitSupport.getNativeSessionMa
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.annotation.Annotation;
+import jakarta.enterprise.context.SessionScoped;
+import jakarta.enterprise.context.spi.AlterableContext;
 import jakarta.enterprise.context.spi.Context;
 import jakarta.enterprise.context.spi.Contextual;
 import jakarta.enterprise.context.spi.CreationalContext;
@@ -27,6 +29,7 @@ import org.apache.shiro.mgt.SecurityManager;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.UnavailableSecurityManagerException;
 import org.apache.shiro.session.Session;
+import org.apache.shiro.session.SessionListener;
 import org.apache.shiro.web.mgt.WebSecurityManager;
 import org.omnifaces.cdi.BeanStorage;
 import org.omnifaces.cdi.viewscope.ViewScopeManager;
@@ -36,13 +39,31 @@ import org.omnifaces.util.Beans;
  * If web environment, delegate to SessionScoped,
  * otherwise use Shiro sessions to store session beans
  */
-public class ShiroScopeContext implements Context, Serializable {
+public class ShiroScopeContext implements AlterableContext, Serializable {
     private static final String BEAN_STORAGE_KEY = "org.apache.shiro.ee.bean-storage";
     @Serial
     private static final long serialVersionUID = 1L;
     private final Class<? extends Annotation> scopeType;
     private final Class<? extends Annotation> webScopeType;
     private final boolean isViewScoped;
+
+    public static final class SessionScopeContext extends ShiroScopeContext {
+        public SessionScopeContext() {
+            super(ShiroSessionScoped.class, SessionScoped.class);
+        }
+    }
+
+    public static final class FacesViewScopeContext extends ShiroScopeContext {
+        public FacesViewScopeContext() {
+            super(ShiroFacesViewScoped.class, jakarta.faces.view.ViewScoped.class);
+        }
+    }
+
+    public static final class OmniViewScopeContext extends ShiroScopeContext {
+        public OmniViewScopeContext() {
+            super(ShiroOmniViewScoped.class, org.omnifaces.cdi.ViewScoped.class);
+        }
+    }
 
     public ShiroScopeContext(Class<? extends Annotation> scopeType, Class<? extends Annotation> webScopeType) {
         this.scopeType = scopeType;
@@ -88,16 +109,25 @@ public class ShiroScopeContext implements Context, Serializable {
     }
 
     @Override
+    public void destroy(Contextual<?> contextual) {
+        // Native Shiro sessions only destroy beans when the session ends.
+        if (isWebContainerSessions()
+                && CDI.current().getBeanManager().getContext(webScopeType) instanceof AlterableContext alterable) {
+            alterable.destroy(contextual);
+        }
+    }
+
+    @Override
     public boolean isActive() {
         return true;
     }
 
     @SuppressWarnings("MagicNumber")
-    void onCreate(Session session) {
+    static void onCreate(Session session) {
         session.setAttribute(BEAN_STORAGE_KEY, new BeanStorage(20));
     }
 
-    void onDestroy(Session session) {
+    static void onDestroy(Session session) {
         getBeanStorage(session).destroyBeans();
     }
 
@@ -110,9 +140,22 @@ public class ShiroScopeContext implements Context, Serializable {
 
     public static void addScopeSessionListeners(WebSecurityManager wsm) {
         if (!isWebContainerSessions(wsm)) {
-            var dsm = getNativeSessionManager(wsm);
-            Beans.getReference(ShiroSessionScopeExtension.class)
-                    .addSessionListeners(dsm.getSessionListeners(), wsm);
+            getNativeSessionManager(wsm).getSessionListeners().add(new SessionListener() {
+                @Override
+                public void onStart(Session session) {
+                    onCreate(session);
+                }
+
+                @Override
+                public void onStop(Session session) {
+                    onDestroy(session);
+                }
+
+                @Override
+                public void onExpiration(Session session) {
+                    onStop(session);
+                }
+            });
         }
     }
 
@@ -124,7 +167,7 @@ public class ShiroScopeContext implements Context, Serializable {
         }
     }
 
-    private BeanStorage getBeanStorage(Session session) {
+    private static BeanStorage getBeanStorage(Session session) {
         return (BeanStorage) session.getAttribute(BEAN_STORAGE_KEY);
     }
 }

@@ -496,6 +496,10 @@
                                 <exclude>org.apache.shiro.subject.SimplePrincipalMap</exclude>
                                 <exclude>org.apache.shiro.cdi.ShiroSecurityInterceptor</exclude>
                                 <exclude>org.apache.shiro.config.ogdl.CommonsInterpolator#getConfigurationInterpolator()</exclude>
+                                <exclude>org.apache.shiro.cdi.AnnotatedTypeWrapper</exclude>
+                                <exclude>org.apache.shiro.cdi.ShiroSecurityExtension</exclude>
+                                <exclude>org.apache.shiro.ee.cdi.ShiroSessionScopeExtension</exclude>
+                                <exclude>org.apache.shiro.ejb.ShiroEjbSecurityExtension</exclude>
                             </excludes>
                         </parameter>
                     </configuration>

@@ -13,17 +13,15 @@
  */
 package org.apache.shiro.cdi;
 
-import java.lang.annotation.Annotation;
 import java.util.stream.Stream;
 import jakarta.annotation.security.DenyAll;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.NormalScope;
-import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Stereotype;
-import jakarta.enterprise.inject.spi.Extension;
-import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
-import jakarta.enterprise.inject.spi.WithAnnotations;
+import jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension;
+import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
+import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
 import jakarta.inject.Scope;
 
 import org.apache.shiro.aop.AnnotationHierarchy;
@@ -34,56 +32,49 @@ import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.apache.shiro.authz.annotation.RequiresUser;
 import org.apache.shiro.authz.aop.AuthorizationAnnotations;
 import org.apache.shiro.authz.aop.AuthorizingAnnotationHandler.AuthorizationConfigPolicy;
+import org.apache.shiro.lang.util.ClassUtils;
 
 /**
  * Automatically apply Shiro security to all appropriate beans.
  * <p>
- * The observer fires only for types that carry an authorization annotation or a bean-defining annotation
+ * The enhancement methods run only for types that carry an authorization annotation or a bean-defining annotation
  * (a scope or a stereotype), so unrelated classes are never inspected. Of those, every type secured anywhere in
  * its hierarchy (itself, its superclasses or its interfaces) gets the interceptor binding.
  */
-public class ShiroSecurityExtension implements Extension {
-    @ShiroSecureAnnotation
-    public static class ShiroSecureAnnotated {
-    }
-
-    private static final Annotation SHIRO_SECURE = ShiroSecureAnnotated.class.getDeclaredAnnotations()[0];
-
-    public <T> void addSecurity(@Observes @WithAnnotations({
+public class ShiroSecurityExtension implements BuildCompatibleExtension {
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = {
             RequiresAuthentication.class, RequiresGuest.class, RequiresPermissions.class,
             RequiresRoles.class, RequiresUser.class, RolesAllowed.class,
-            PermitAll.class, DenyAll.class}) ProcessAnnotatedType<T> pat) {
-        pat.getAnnotatedType().getAnnotations().forEach(AuthorizationConfigPolicy::validate);
-        pat.getAnnotatedType().getMethods().forEach(method ->
-                method.getAnnotations().forEach(AuthorizationConfigPolicy::validate));
-        pat.setAnnotatedType(new AnnotatedTypeWrapper<>(pat.getAnnotatedType(), SHIRO_SECURE));
+            PermitAll.class, DenyAll.class})
+    public void addSecurity(ClassConfig classConfig) {
+        AuthorizationConfigPolicy.validateHierarchy(ClassUtils.forName(classConfig.info().name()));
+        classConfig.addAnnotation(ShiroSecureAnnotation.class);
     }
 
     /**
      * A bean with a scope or stereotype is secured if a superclass or an interface is.
-     * The bean's own annotations are not inspected, the observer above already handles them.
+     * The bean's own annotations are not inspected, the enhancement method above already handles them.
      */
-    public <T> void addInheritedSecurity(@Observes @WithAnnotations({
-            Scope.class, NormalScope.class, Stereotype.class}) ProcessAnnotatedType<T> pat) {
-        applyInheritedSecurity(pat);
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = {
+            Scope.class, NormalScope.class, Stereotype.class})
+    public void addInheritedSecurity(ClassConfig classConfig) {
+        applyInheritedSecurity(classConfig);
     }
 
     /**
      * Adds the security interceptor binding to the type if a superclass or an interface is secured, and validates
-     * the authorization configuration across that hierarchy. Lets other bean-defining annotations, such as the EJB
-     * ones, reuse the same rule.
+     * the authorization configuration across that hierarchy.
      *
-     * @param pat the type being processed
-     * @param <T> type of the processed class
+     * @param classConfig the type being processed
      */
-    public static <T> void applyInheritedSecurity(ProcessAnnotatedType<T> pat) {
-        Class<?> type = pat.getAnnotatedType().getJavaClass();
+    public static void applyInheritedSecurity(ClassConfig classConfig) {
+        Class<?> type = ClassUtils.forName(classConfig.info().name());
         if (Stream.concat(Stream.of(type.getSuperclass()), Stream.of(type.getInterfaces()))
                 .filter(parent -> parent != null && parent != Object.class)
                 .anyMatch(parent -> AuthorizationAnnotations.allTypes().stream()
                         .anyMatch(annotation -> AnnotationHierarchy.isPresent(parent, annotation)))) {
             AuthorizationConfigPolicy.validateHierarchy(type);
-            pat.setAnnotatedType(new AnnotatedTypeWrapper<>(pat.getAnnotatedType(), SHIRO_SECURE));
+            classConfig.addAnnotation(ShiroSecureAnnotation.class);
         }
     }
 }

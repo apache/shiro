@@ -21,8 +21,7 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import jakarta.enterprise.context.Dependent;
-import jakarta.enterprise.inject.spi.AnnotatedType;
-import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
+import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
 
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.apache.shiro.authz.annotation.RequiresRoles;
@@ -33,6 +32,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.mockito.Answers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -58,6 +58,7 @@ class ShiroSecurityExtensionTest {
     static class EmptyPermissionsBean extends EmptyPermissionsBase {
     }
 
+    private final ShiroSecurityExtension extension = new ShiroSecurityExtension();
     private boolean strictParsing;
 
     @BeforeEach
@@ -78,28 +79,27 @@ class ShiroSecurityExtensionTest {
         handler.setLevel(Level.ALL);
         logger.addHandler(handler);
         try {
-            assertThatCode(() -> process(EmptyRolesBean.class)).doesNotThrowAnyException();
-            assertThatCode(() -> process(EmptyPermissionsBean.class)).doesNotThrowAnyException();
+            var rolesConfig = classConfig(EmptyRolesBean.class);
+            var permsConfig = classConfig(EmptyPermissionsBean.class);
+            assertThatCode(() -> extension.addInheritedSecurity(rolesConfig)).doesNotThrowAnyException();
+            assertThatCode(() -> extension.addInheritedSecurity(permsConfig)).doesNotThrowAnyException();
             assertThat(handler.records()).hasSize(2)
                     .allSatisfy(record -> assertThat(record.getLevel()).isEqualTo(Level.WARNING));
 
             AuthorizationConfigPolicy.setStrictParsing(true);
             assertThatExceptionOfType(ConfigurationException.class)
-                    .isThrownBy(() -> process(EmptyRolesBean.class));
+                    .isThrownBy(() -> extension.addInheritedSecurity(classConfig(EmptyRolesBean.class)));
             assertThatExceptionOfType(ConfigurationException.class)
-                    .isThrownBy(() -> process(EmptyPermissionsBean.class));
+                    .isThrownBy(() -> extension.addInheritedSecurity(classConfig(EmptyPermissionsBean.class)));
         } finally {
             logger.removeHandler(handler);
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void process(Class<?> beanClass) {
-        var pat = mock(ProcessAnnotatedType.class);
-        var type = mock(AnnotatedType.class);
-        when(type.getJavaClass()).thenReturn(beanClass);
-        when(pat.getAnnotatedType()).thenReturn(type);
-        new ShiroSecurityExtension().addInheritedSecurity(pat);
+    private static ClassConfig classConfig(Class<?> beanClass) {
+        var config = mock(ClassConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(config.info().name()).thenReturn(beanClass.getName());
+        return config;
     }
 
     private static final class CapturingHandler extends Handler {

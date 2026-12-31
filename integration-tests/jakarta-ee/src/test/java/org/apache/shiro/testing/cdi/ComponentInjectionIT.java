@@ -119,7 +119,7 @@ public class ComponentInjectionIT {
         var webArchive = ShrinkWrap.create(WebArchive.class, "s%s-%s.war".formatted(UUID.randomUUID(), archive))
                 .addAsResource("META-INF/beans.xml")
                 .addAsResource(new StringAsset("org.apache.shiro.cdi.ShiroSecurityExtension"),
-                        "META-INF/services/jakarta.enterprise.inject.spi.Extension")
+                        "META-INF/services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension")
                 .addAsResource("META-INF/services/org.slf4j.spi.SLF4JServiceProvider")
                 .addAsWebInfResource(new StringAsset(
                         "<payara-web-app><class-loader delegate=\"false\"/></payara-web-app>"),

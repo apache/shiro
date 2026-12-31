@@ -13,123 +13,49 @@
  */
 package org.apache.shiro.ee.cdi;
 
-import java.io.Serial;
-import java.io.Serializable;
-import java.util.Collection;
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.lang.annotation.Annotation;
 import jakarta.enterprise.context.SessionScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.spi.AfterBeanDiscovery;
-import jakarta.enterprise.inject.spi.BeforeBeanDiscovery;
-import jakarta.enterprise.inject.spi.Extension;
-import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
-import jakarta.enterprise.inject.spi.WithAnnotations;
+import jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension;
+import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
+import jakarta.enterprise.inject.build.compatible.spi.Discovery;
+import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
+import jakarta.enterprise.inject.build.compatible.spi.MetaAnnotations;
 
-import org.apache.shiro.cdi.AnnotatedTypeWrapper;
-import org.apache.shiro.cdi.ShiroSecurityExtension.ShiroSecureAnnotated;
-import org.apache.shiro.mgt.SecurityManager;
-import org.apache.shiro.session.Session;
-import org.apache.shiro.session.SessionListener;
+import org.apache.shiro.cdi.ShiroSecureAnnotation;
 
 /**
- * Entry point for Shiro Session scope CDI extension
+ * Entry point for Shiro Session scope CDI build-compatible extension.
  */
-public class ShiroSessionScopeExtension implements Extension, Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
-    @SuppressWarnings("ConstantName")
-    private static final List<ShiroScopeContext> contexts = Stream.of(
-                    new ShiroScopeContext(ShiroSessionScoped.class, SessionScoped.class),
-                    new ShiroScopeContext(ShiroFacesViewScoped.class, jakarta.faces.view.ViewScoped.class),
-                    new ShiroScopeContext(ShiroOmniViewScoped.class, org.omnifaces.cdi.ViewScoped.class))
-            .collect(Collectors.toList());
-
-    @SessionScoped
-    @SuppressWarnings("serial")
-    private static final class SessionScopedAnnotated implements Serializable {
+public class ShiroSessionScopeExtension implements BuildCompatibleExtension {
+    @Discovery
+    public void registerContexts(MetaAnnotations metaAnnotations) {
+        metaAnnotations.addContext(ShiroSessionScoped.class, ShiroScopeContext.SessionScopeContext.class);
+        metaAnnotations.addContext(ShiroFacesViewScoped.class, ShiroScopeContext.FacesViewScopeContext.class);
+        metaAnnotations.addContext(ShiroOmniViewScoped.class, ShiroScopeContext.OmniViewScopeContext.class);
     }
 
-    @jakarta.faces.view.ViewScoped
-    @SuppressWarnings("serial")
-    private static final class FacesViewScopedAnnotated implements Serializable {
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = SessionScoped.class)
+    public void addSessionScoped(ClassConfig classConfig) {
+        replaceScope(classConfig, SessionScoped.class, ShiroSessionScoped.class);
     }
 
-    @org.omnifaces.cdi.ViewScoped
-    @SuppressWarnings("serial")
-    private static final class OmniViewScopedAnnotated implements Serializable {
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = jakarta.faces.view.ViewScoped.class)
+    public void addFacesViewScoped(ClassConfig classConfig) {
+        replaceScope(classConfig, jakarta.faces.view.ViewScoped.class, ShiroFacesViewScoped.class);
     }
 
-    @ShiroSessionScoped
-    @SuppressWarnings("serial")
-    private static final class ShiroSessionScopedAnnotated implements Serializable {
+    @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = org.omnifaces.cdi.ViewScoped.class)
+    public void addOmniViewScoped(ClassConfig classConfig) {
+        replaceScope(classConfig, org.omnifaces.cdi.ViewScoped.class, ShiroOmniViewScoped.class);
     }
 
-    @ShiroFacesViewScoped
-    @SuppressWarnings("serial")
-    private static final class ShiroFacesViewScopedAnnotated implements Serializable {
-    }
-
-    @ShiroOmniViewScoped
-    @SuppressWarnings("serial")
-    private static final class ShiroOmniViewScopedAnnotated implements Serializable {
-    }
-
-
-    /**
-     * intercept session destroy session listeners and destroy the beans
-     *
-     * @param sessionListeners
-     * @param sm
-     */
-    public void addSessionListeners(Collection<SessionListener> sessionListeners, SecurityManager sm) {
-        sessionListeners.add(new SessionListener() {
-            @Override
-            public void onStart(Session session) {
-                contexts.forEach(ctx -> ctx.onCreate(session));
-            }
-
-            @Override
-            public void onStop(Session session) {
-                contexts.forEach(ctx -> ctx.onDestroy(session));
-            }
-
-            @Override
-            public void onExpiration(Session session) {
-                onStop(session);
-            }
-        });
-    }
-
-    <T> void addSessionScoped(@Observes @WithAnnotations(SessionScoped.class) ProcessAnnotatedType<T> pat) {
-        pat.setAnnotatedType(new AnnotatedTypeWrapper<>(pat.getAnnotatedType(), true,
-                Set.of(ShiroSessionScopedAnnotated.class.getDeclaredAnnotations()[0],
-                        ShiroSecureAnnotated.class.getDeclaredAnnotations()[0]),
-                Set.of(SessionScopedAnnotated.class.getDeclaredAnnotations()[0])));
-    }
-
-    <T> void addFacesViewScoped(@Observes @WithAnnotations(jakarta.faces.view.ViewScoped.class) ProcessAnnotatedType<T> pat) {
-        pat.setAnnotatedType(new AnnotatedTypeWrapper<>(pat.getAnnotatedType(), true,
-                Set.of(ShiroFacesViewScopedAnnotated.class.getDeclaredAnnotations()[0],
-                        ShiroSecureAnnotated.class.getDeclaredAnnotations()[0]),
-                Set.of(FacesViewScopedAnnotated.class.getDeclaredAnnotations()[0])));
-    }
-
-    <T> void addOmniViewScoped(@Observes @WithAnnotations(org.omnifaces.cdi.ViewScoped.class) ProcessAnnotatedType<T> pat) {
-        pat.setAnnotatedType(new AnnotatedTypeWrapper<>(pat.getAnnotatedType(), true,
-                Set.of(ShiroOmniViewScopedAnnotated.class.getDeclaredAnnotations()[0],
-                        ShiroSecureAnnotated.class.getDeclaredAnnotations()[0]),
-                Set.of(OmniViewScopedAnnotated.class.getDeclaredAnnotations()[0])));
-    }
-
-    void addScope(@Observes final BeforeBeanDiscovery event) {
-        contexts.forEach(ctx -> event.addScope(ctx.getScope(), true, true));
-    }
-
-
-    void registerContext(@Observes final AfterBeanDiscovery event) {
-        contexts.forEach(event::addContext);
+    private static void replaceScope(ClassConfig classConfig,
+                                     Class<? extends Annotation> fromScope,
+                                     Class<? extends Annotation> toScope) {
+        if (classConfig.info().hasAnnotation(fromScope)) {
+            classConfig.removeAnnotation(annotation -> annotation.name().equals(fromScope.getName()))
+                    .addAnnotation(toScope)
+                    .addAnnotation(ShiroSecureAnnotation.class);
+        }
     }
 }
