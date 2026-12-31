@@ -18,6 +18,8 @@
  */
 package org.apache.shiro.session.mgt;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.session.ExpiredSessionException;
 import org.apache.shiro.session.InvalidSessionException;
@@ -47,7 +49,7 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
     public static final long DEFAULT_SESSION_VALIDATION_INTERVAL = MILLIS_PER_HOUR;
 
     /**
-     * The default for {@link #getMaximumSessionLifetime()}: only the idle timeout ends a session.
+     * The default maximum session lifetime: only the idle timeout ends a session.
      *
      * @since 3.0.3
      */
@@ -64,6 +66,17 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
 
     protected long sessionValidationInterval;
 
+    /**
+     * The time in milliseconds, counted from the start of a session, after which the session expires even if it is still
+     * in use.  A negative value, the default, means no limit.
+     * <p/>
+     * The {@link #getGlobalSessionTimeout() session timeout} only ends sessions that are idle.  Whoever has got hold of a
+     * session ID can keep that session open with one request from time to time.  This setting limits how long that is
+     * possible, the user has to log in again after it.
+     *
+     * @since 3.0.3
+     */
+    @Getter @Setter
     private long maximumSessionLifetime;
 
     public AbstractValidatingSessionManager() {
@@ -116,35 +129,6 @@ public abstract class AbstractValidatingSessionManager extends AbstractNativeSes
 
     public long getSessionValidationInterval() {
         return sessionValidationInterval;
-    }
-
-    /**
-     * Returns the time in milliseconds after which a session expires even if it is still in use.
-     * <ul>
-     * <li>A negative value, the {@link #NO_MAXIMUM_SESSION_LIFETIME default}, means there is no such limit.</li>
-     * <li>A non-negative value is counted from the {@link Session#getStartTimestamp() start} of the session.</li>
-     * </ul>
-     *
-     * @return the time in milliseconds after which a session expires even if it is still in use.
-     * @since 3.0.3
-     */
-    public long getMaximumSessionLifetime() {
-        return maximumSessionLifetime;
-    }
-
-    /**
-     * Sets the time in milliseconds after which a session expires even if it is still in use.
-     * <p/>
-     * The {@link #getGlobalSessionTimeout() session timeout} only ends sessions that are idle.  Whoever has got hold of a
-     * session ID can keep that session open with one request from time to time.  This setting limits how long that is
-     * possible, the user has to log in again after it.
-     *
-     * @param maximumSessionLifetime the time in milliseconds, or a negative value for no limit.
-     * @see #getMaximumSessionLifetime()
-     * @since 3.0.3
-     */
-    public void setMaximumSessionLifetime(long maximumSessionLifetime) {
-        this.maximumSessionLifetime = maximumSessionLifetime;
     }
 
     @Override

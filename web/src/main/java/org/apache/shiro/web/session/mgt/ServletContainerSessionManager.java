@@ -32,6 +32,7 @@ import org.apache.shiro.web.util.WebUtils;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.util.concurrent.TimeUnit;
 
 
 /**
@@ -66,13 +67,9 @@ public class ServletContainerSessionManager implements WebSessionManager {
     }
 
     /**
-     * Returns the time in milliseconds after which a session expires even if it is still in use.
-     * <ul>
-     * <li>A negative value, the default, means there is no such limit.</li>
-     * <li>A non-negative value is counted from the {@link HttpSession#getCreationTime() creation} of the session.</li>
-     * </ul>
+     * Returns the {@link #setMaximumSessionLifetime(long) maximum lifetime} of a session.
      *
-     * @return the time in milliseconds after which a session expires even if it is still in use.
+     * @return the time in milliseconds, or a negative value for no limit.
      * @since 3.0.3
      */
     public long getMaximumSessionLifetime() {
@@ -80,10 +77,13 @@ public class ServletContainerSessionManager implements WebSessionManager {
     }
 
     /**
-     * Sets the time in milliseconds after which a session expires even if it is still in use.
+     * Sets the time in milliseconds after which a session expires even if it is still in use.  There is no limit by default.
      * <p/>
      * The session timeout of the servlet container only ends sessions that are idle.  Whoever has got hold of a session ID
      * can keep that session open with one request from time to time.  This setting limits how long that is possible.
+     * <p/>
+     * The time counts from the {@link HttpSession#getCreationTime() creation} of the {@code HttpSession}, which can be long
+     * before the login.  A user who logs in late in such a session has to log in again sooner.
      *
      * @param maximumSessionLifetime the time in milliseconds, or a negative value for no limit.
      * @see AbstractValidatingSessionManager#setMaximumSessionLifetime(long)
@@ -120,20 +120,16 @@ public class ServletContainerSessionManager implements WebSessionManager {
 
     private void validateLifetime(HttpSession httpSession) throws InvalidSessionException {
         long lifetime = getMaximumSessionLifetime();
-        if (lifetime < 0) {
-            return;
-        }
         try {
-            if (System.currentTimeMillis() - httpSession.getCreationTime() <= lifetime) {
-                return;
+            if (lifetime >= 0 && System.currentTimeMillis() - httpSession.getCreationTime() > lifetime) {
+                httpSession.invalidate();
+                throw new ExpiredSessionException("The HTTP session has expired: it is older than the maximum session "
+                        + "lifetime of " + TimeUnit.MILLISECONDS.toSeconds(lifetime) + " seconds.");
             }
-            httpSession.invalidate();
         } catch (IllegalStateException e) {
             // another request has just invalidated the same session
             throw new InvalidSessionException(e);
         }
-        throw new ExpiredSessionException("The HTTP session has expired: it is older than the maximum session lifetime of "
-                + lifetime + " milliseconds.");
     }
 
     private String getHost(SessionContext context) {

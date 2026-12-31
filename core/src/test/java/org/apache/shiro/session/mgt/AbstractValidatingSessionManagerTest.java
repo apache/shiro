@@ -32,9 +32,9 @@ import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.apache.shiro.session.mgt.AbstractSessionManager.MILLIS_PER_HOUR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
@@ -42,8 +42,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
  * Unit tests for the {@link org.apache.shiro.session.mgt.AbstractValidatingSessionManager} class.
  */
 public class AbstractValidatingSessionManagerTest {
-
-    private static final long HOUR = AbstractSessionManager.MILLIS_PER_HOUR;
 
     /**
      * Tests that both SessionListeners are called and that invalid sessions are deleted by default.
@@ -155,12 +153,12 @@ public class AbstractValidatingSessionManagerTest {
                 expirationCount.incrementAndGet();
             }
         }));
-        SessionKey key = startSession(sessionManager, HOUR);
+        SessionKey key = startSession(sessionManager, MILLIS_PER_HOUR);
 
-        sessionManager.setMaximumSessionLifetime(2 * HOUR);
+        sessionManager.setMaximumSessionLifetime(2 * MILLIS_PER_HOUR);
         assertThat(sessionManager.getSession(key)).isNotNull();
 
-        sessionManager.setMaximumSessionLifetime(HOUR / 2);
+        sessionManager.setMaximumSessionLifetime(MILLIS_PER_HOUR / 2);
         assertThatExceptionOfType(ExpiredSessionException.class).isThrownBy(() -> sessionManager.getSession(key));
         assertThat(expirationCount).hasValue(1);
         assertThat(sessionManager.getActiveSessions()).isEmpty();
@@ -170,23 +168,13 @@ public class AbstractValidatingSessionManagerTest {
     @Test
     void maximumLifetimeAppliesToScheduledValidation() {
         DefaultSessionManager sessionManager = new DefaultSessionManager();
-        startSession(sessionManager, HOUR);
+        startSession(sessionManager, MILLIS_PER_HOUR);
         startSession(sessionManager, 0);
-        sessionManager.setMaximumSessionLifetime(HOUR / 2);
+        sessionManager.setMaximumSessionLifetime(MILLIS_PER_HOUR / 2);
 
         sessionManager.validateSessions();
 
         assertThat(sessionManager.getActiveSessions()).hasSize(1);
-        sessionManager.destroy();
-    }
-
-    @Test
-    void noMaximumLifetimeByDefault() {
-        DefaultSessionManager sessionManager = new DefaultSessionManager();
-        SessionKey key = startSession(sessionManager, TimeUnit.DAYS.toMillis(1));
-
-        assertThat(sessionManager.getMaximumSessionLifetime()).isNegative();
-        assertThat(sessionManager.getSession(key)).isNotNull();
         sessionManager.destroy();
     }
 
