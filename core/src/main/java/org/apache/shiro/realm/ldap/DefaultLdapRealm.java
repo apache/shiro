@@ -21,7 +21,9 @@ package org.apache.shiro.realm.ldap;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
+import org.apache.shiro.authc.SimpleAccount;
 import org.apache.shiro.authc.SimpleAuthenticationInfo;
+import org.apache.shiro.authc.credential.CredentialsMatcher;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.ldap.UnsupportedAuthenticationMechanismException;
@@ -58,6 +60,13 @@ import javax.naming.ldap.Rdn;
  * {@link #doGetAuthorizationInfo(org.apache.shiro.subject.PrincipalCollection)} implementation returning {@code null}.
  * If you wish to perform authorization based on an LDAP schema, you must subclass this one
  * and override that method to reflect your organization's data model.
+ * <h2>Authentication Caching</h2>
+ * If {@link #setAuthenticationCachingEnabled(boolean) authentication caching} is enabled, the cache holds a salted hash
+ * of the submitted password and not the password itself.  This requires the default {@link LdapCredentialsMatcher}.  If
+ * you {@link #setCredentialsMatcher(CredentialsMatcher) set} a different matcher, the
+ * {@link #createAuthenticationInfo(AuthenticationToken, Object, Object, LdapContext) created} info is cached unchanged,
+ * including the password.  The same applies if you override that method and return something other than a
+ * {@link SimpleAuthenticationInfo} or a {@link SimpleAccount}.
  * <h2>Configuration</h2>
  * This class primarily provides the {@link #setUserDnTemplate(String) userDnTemplate} property to allow you to specify
  * the your LDAP server's User DN format.  Most other configuration is performed via the nested
@@ -110,6 +119,7 @@ public class DefaultLdapRealm extends AuthorizingRealm {
     public DefaultLdapRealm() {
         //Any Object principal and Object credentials may be passed to the LDAP provider, so accept any token:
         setAuthenticationTokenClass(AuthenticationToken.class);
+        setCredentialsMatcher(new LdapCredentialsMatcher());
         this.contextFactory = new JndiLdapContextFactory();
     }
 

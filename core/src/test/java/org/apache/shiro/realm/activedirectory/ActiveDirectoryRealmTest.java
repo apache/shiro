@@ -25,12 +25,15 @@ import org.apache.shiro.authc.AccountException;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
+import org.apache.shiro.authc.IncorrectCredentialsException;
 import org.apache.shiro.authc.SimpleAccount;
 import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authc.credential.CredentialsMatcher;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.authz.SimpleAuthorizationInfo;
+import org.apache.shiro.cache.MemoryConstrainedCacheManager;
+import org.apache.shiro.crypto.hash.Hash;
 import org.apache.shiro.ini.IniSecurityManagerFactory;
 import org.apache.shiro.lang.util.Factory;
 import org.apache.shiro.lang.util.LifecycleUtils;
@@ -221,6 +224,27 @@ public class ActiveDirectoryRealmTest {
             }
         }
         // no LDAP bind must have been attempted
+        verify(factory);
+    }
+
+    @Test
+    void cachedInfoHoldsSaltedHashInsteadOfPassword() throws Exception {
+        var activeDirectoryRealm = new ActiveDirectoryRealm();
+        LdapContextFactory factory = createMock(LdapContextFactory.class);
+        // the second and third attempt are answered from the cache
+        expect(factory.getLdapContext(eq((Object) USERNAME), eq((Object) PASSWORD)))
+                .andReturn(createNiceMock(LdapContext.class)).once();
+        replay(factory);
+        activeDirectoryRealm.setLdapContextFactory(factory);
+        activeDirectoryRealm.setCacheManager(new MemoryConstrainedCacheManager());
+        activeDirectoryRealm.setAuthenticationCachingEnabled(true);
+
+        activeDirectoryRealm.getAuthenticationInfo(new UsernamePasswordToken(USERNAME, PASSWORD));
+        activeDirectoryRealm.getAuthenticationInfo(new UsernamePasswordToken(USERNAME, PASSWORD));
+        assertThatThrownBy(() -> activeDirectoryRealm.getAuthenticationInfo(new UsernamePasswordToken(USERNAME, "wrong")))
+                .isInstanceOf(IncorrectCredentialsException.class);
+
+        assertThat(activeDirectoryRealm.getAuthenticationCache().get(USERNAME).getCredentials()).isInstanceOf(Hash.class);
         verify(factory);
     }
 

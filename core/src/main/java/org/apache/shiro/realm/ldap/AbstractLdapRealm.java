@@ -21,6 +21,8 @@ package org.apache.shiro.realm.ldap;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
+import org.apache.shiro.authc.SimpleAccount;
+import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.realm.AuthorizingRealm;
@@ -45,6 +47,11 @@ import javax.naming.NamingException;
  * specified on the realm.  The remaining settings use the defaults of {@link JndiLdapContextFactory}, which are usually
  * sufficient.  If more customized connections are needed, you should inject a custom {@link LdapContextFactory}, which
  * will cause these properties specified on the realm to be ignored.</p>
+ *
+ * <p>If authentication caching is enabled and the default {@link LdapCredentialsMatcher} is in use, the cache holds a
+ * salted hash of the submitted password and not the password itself.  This requires that
+ * {@link #queryForAuthenticationInfo(AuthenticationToken, LdapContextFactory)} returns a
+ * {@link SimpleAuthenticationInfo} or a {@link SimpleAccount}.</p>
  *
  * @see #queryForAuthenticationInfo(org.apache.shiro.authc.AuthenticationToken, LdapContextFactory)
  * @see #queryForAuthorizationInfo(org.apache.shiro.subject.PrincipalCollection, LdapContextFactory)
@@ -91,6 +98,10 @@ public abstract class AbstractLdapRealm extends AuthorizingRealm {
     /*--------------------------------------------
     |         C O N S T R U C T O R S           |
     ============================================*/
+
+    public AbstractLdapRealm() {
+        setCredentialsMatcher(new LdapCredentialsMatcher());
+    }
 
     /*--------------------------------------------
     |  A C C E S S O R S / M O D I F I E R S    |

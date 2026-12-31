@@ -527,6 +527,10 @@ public abstract class AuthenticatingRealm extends CachingRealm implements Initia
         Cache<Object, AuthenticationInfo> cache = getAvailableAuthenticationCache();
         if (cache != null) {
             Object key = getAuthenticationCacheKey(token);
+            CredentialsMatcher matcher = getCredentialsMatcher();
+            if (matcher != null) {
+                matcher.beforeCaching(token, info);
+            }
             cache.put(key, info);
             LOGGER.trace("Cached AuthenticationInfo for continued authentication.  key=[{}], value=[{}].", key, info);
         }
