@@ -53,6 +53,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -64,6 +65,7 @@ import org.mockito.quality.Strictness;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
+@Isolated("Uses System Properties and Static Security Manager")
 class SavedFormDataTest {
     @Mock
     private HttpServletRequest request;
@@ -172,7 +174,7 @@ class SavedFormDataTest {
         ThreadContext.bind(webSecurityManager);
         when(servletContext.getContextPath()).thenReturn("/myapp");
         when(servletContext.getSessionTimeout()).thenReturn(1);
-        when(request.getMethod()).thenReturn("GET");
+        when(request.getMethod()).thenReturn(HttpMethod.GET);
         when(request.getContextPath()).thenReturn("/myapp");
         when(request.getRequestURI()).thenReturn("/myapp/orders");
         when(request.getQueryString()).thenReturn("page=2");
@@ -181,7 +183,6 @@ class SavedFormDataTest {
         Subject subject = new WebSubject.Builder(webSecurityManager, request, response).buildWebSubject();
         ThreadContext.bind(subject);
         System.setProperty(WebUtils.SAVE_REQUEST_IN_COOKIE, "true");
-        WebUtils.reloadSystemProperties();
         try {
             WebUtils.saveRequest(request, response);
             var headers = ArgumentCaptor.forClass(String.class);
@@ -201,7 +202,6 @@ class SavedFormDataTest {
             assertThat(restored.getRequestUrl()).isEqualTo("/myapp/orders?page=2");
         } finally {
             System.clearProperty(WebUtils.SAVE_REQUEST_IN_COOKIE);
-            WebUtils.reloadSystemProperties();
             ThreadContext.unbindSubject();
             ThreadContext.bind(securityManager);
             webSecurityManager.destroy();

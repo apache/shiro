@@ -24,7 +24,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_OK;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.addCookie;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.cookieName;
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.deleteCookie;
-import static org.apache.shiro.web.util.WebUtils.getCookieAge;
+import static org.apache.shiro.web.util.SavedRequestCookie.cookieAge;
 import org.apache.shiro.ee.filters.Forms.FallbackPredicate;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.getFormResubmitMaxSize;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isAnonymousFormResubmitDisabled;
@@ -64,9 +64,9 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.cache.Cache;
 import org.apache.shiro.mgt.DefaultSecurityManager;
-import org.apache.shiro.mgt.SecurityManager;
 import org.apache.shiro.subject.Subject;
-import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
+import org.apache.shiro.web.util.SavedRequest;
+import org.apache.shiro.web.util.SavedRequestCookie;
 import org.apache.shiro.web.util.WebUtils;
 import org.omnifaces.util.Faces;
 import org.omnifaces.util.ResourcePaths;
@@ -118,17 +118,14 @@ public class FormResubmitSupport {
                 getPostData(request).ifPresent(postData -> {
                     var cacheKey = UUID.randomUUID();
                     var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
-                    var rememberMeManager = WebUtils.getRememberMeManager().orElse(null);
-                    if (rememberMeManager != null) {
-                        cache.put(cacheKey, rememberMeManager.getCipherService()
-                                .encrypt(postData.getBytes(StandardCharsets.UTF_8),
-                                        rememberMeManager.getEncryptionCipherKey()).getBytes());
-                    } else {
-                        log.warn("Post-data was saved in plain text due to rememberMeManager not being available");
-                        cache.put(cacheKey, postData);
-                    }
+                    SavedRequestCookie.resolve()
+                            .flatMap(cookie -> cookie.encrypt(postData.getBytes(StandardCharsets.UTF_8)))
+                            .ifPresentOrElse(encrypted -> cache.put(cacheKey, encrypted), () -> {
+                                log.warn("Post-data was saved in plain text due to rememberMeManager not being available");
+                                cache.put(cacheKey, postData);
+                            });
                     addCookie(response, request.getServletContext(), SHIRO_FORM_DATA_KEY,
-                            cacheKey.toString(), getCookieAge(request, dsm), true);
+                            cacheKey.toString(), cookieAge(request, dsm), true);
                 });
             } else {
                 log.warn("Shiro Cache manager is not configured, cannot store form data");
@@ -205,14 +202,11 @@ public class FormResubmitSupport {
             DefaultSecurityManager dsm = getSecurityManager(DefaultSecurityManager.class);
             if (dsm.getCacheManager() != null) {
                 var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
-                var rememberMeManager = WebUtils.getRememberMeManager().orElse(null);
-                if (rememberMeManager != null) {
-                    var cachedData = Optional.ofNullable((byte[]) cache.get(savedFormDataKey));
-                    savedFormData = cachedData.map(encryptedData ->
-                            WebUtils.decrypt(encryptedData, rememberMeManager)).orElse(null);
-                } else {
-                    savedFormData = (String) cache.get(savedFormDataKey);
-                }
+                savedFormData = SavedRequestCookie.resolve()
+                        .map(cookie -> Optional.ofNullable((byte[]) cache.get(savedFormDataKey))
+                                .flatMap(cookie::decrypt)
+                                .orElse(null))
+                        .orElseGet(() -> cache.get(savedFormDataKey) instanceof String plain ? plain : null);
                 cacheConsumer.accept(cache);
             }
         }
@@ -222,15 +216,15 @@ public class FormResubmitSupport {
     static void saveRequest(HttpServletRequest request, HttpServletResponse response, boolean useReferer) {
         String path = useReferer ? getReferer(request)
                 : Servlets.getRequestURIWithQueryString(request);
-        WebUtils.getRememberMeManager()
-                .map(rmm -> WebUtils.encrypt(path, rmm))
+        SavedRequestCookie.resolve()
+                .flatMap(cookie -> cookie.encrypt(path))
                 .ifPresent(encrypted -> Servlets.addResponseCookie(request, response, WebUtils.SAVED_REQUEST_KEY,
                         encrypted,
                         // Root context: an empty cookie Path would scope the cookie to the
                         // request directory instead of the whole application (RFC 6265 5.2.4).
                         null, request.getContextPath().isEmpty() ? "/" : request.getContextPath(),
                         // cookie age = session timeout
-                        getCookieAge(request, getSecurityManager())));
+                        cookieAge(request, getSecurityManager())));
     }
 
     static void saveRequestReferer(boolean rv, HttpServletRequest request, HttpServletResponse response) {
@@ -244,7 +238,9 @@ public class FormResubmitSupport {
     }
 
     static String getReferer(HttpServletRequest request) {
-        return WebUtils.normalizeSavedRequest(request.getHeader("referer"), request);
+        return SavedRequestCookie.normalize(request.getHeader("referer"), request)
+                .map(SavedRequest::getRequestUrl)
+                .orElse(null);
     }
 
     /**
@@ -287,10 +283,8 @@ public class FormResubmitSupport {
      * @return the saved request path from the request's cookie, normalized to this context, or null
      */
     static String getSavedRequest(HttpServletRequest request) {
-        String cookieValue = Servlets.getRequestCookie(request, WebUtils.SAVED_REQUEST_KEY);
-        return WebUtils.getRememberMeManager()
-                .map(rmm -> WebUtils.decrypt(cookieValue, rmm))
-                .map(decrypted -> WebUtils.normalizeSavedRequest(decrypted, request))
+        return SavedRequestCookie.read(request)
+                .map(SavedRequest::getRequestUrl)
                 .orElse(null);
     }
 
@@ -418,7 +412,7 @@ public class FormResubmitSupport {
      * Replays a saved form in-process, via a request dispatcher forward, and writes the outcome to the response.
      * Any replay fault is treated as optional and quietly falls back to a plain redirect to the saved request.
      *
-     * @param savedRequest already validated by {@link WebUtils#normalizeSavedRequest}
+     * @param savedRequest already validated by {@link SavedRequestCookie#normalize}
      */
     static void resubmitSavedForm(@NonNull String savedFormData, @NonNull String savedRequest,
             HttpServletRequest originalRequest, HttpServletResponse originalResponse) {
@@ -563,10 +557,6 @@ public class FormResubmitSupport {
         } else {
             originalResponse.getOutputStream().write(response.getBuffer());
         }
-    }
-
-    public static DefaultWebSessionManager getNativeSessionManager(SecurityManager securityManager) {
-        return WebUtils.getNativeSessionManager(securityManager);
     }
 
     /**

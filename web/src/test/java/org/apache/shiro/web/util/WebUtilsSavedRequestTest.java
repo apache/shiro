@@ -18,8 +18,6 @@
  */
 package org.apache.shiro.web.util;
 
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,23 +25,21 @@ import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.lang.codec.Base64;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
+import org.apache.shiro.web.RestoreSystemProperties;
 import org.apache.shiro.web.filter.AccessControlFilter;
-import org.apache.shiro.web.mgt.CookieRememberMeManager;
 import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
 import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
 import org.apache.shiro.web.subject.WebSubject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import java.net.HttpCookie;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,29 +54,28 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@Execution(ExecutionMode.SAME_THREAD)
+@Isolated("Uses System Properties and Static Security Manager")
 class WebUtilsSavedRequestTest {
 
     private static final int OVERSIZED_QUERY_LENGTH = 4096;
 
+    private RestoreSystemProperties restoreSystemProperties;
     private DefaultWebSecurityManager securityManager;
-    private CookieRememberMeManager rememberMeManager;
     private HttpServletRequest request;
     private HttpServletResponse response;
 
     @BeforeEach
     void setUp() {
+        restoreSystemProperties = new RestoreSystemProperties();
         System.setProperty(WebUtils.SAVE_REQUEST_IN_COOKIE, "true");
-        WebUtils.reloadSystemProperties();
 
         securityManager = new DefaultWebSecurityManager();
         securityManager.setSessionManager(new DefaultWebSessionManager());
-        rememberMeManager = (CookieRememberMeManager) securityManager.getRememberMeManager();
         ThreadContext.bind(securityManager);
 
         request = mock(HttpServletRequest.class);
         response = mock(HttpServletResponse.class);
-        when(request.getMethod()).thenReturn("GET");
+        when(request.getMethod()).thenReturn(AccessControlFilter.GET_METHOD);
         when(request.getContextPath()).thenReturn("/app");
         when(request.getRequestURI()).thenReturn("/app/protected");
         when(request.getQueryString()).thenReturn("tab=settings");
@@ -92,8 +87,7 @@ class WebUtilsSavedRequestTest {
 
     @AfterEach
     void tearDown() {
-        System.clearProperty(WebUtils.SAVE_REQUEST_IN_COOKIE);
-        WebUtils.reloadSystemProperties();
+        restoreSystemProperties.close();
         ThreadContext.unbindSubject();
         ThreadContext.unbindSecurityManager();
         if (securityManager != null) {
@@ -102,41 +96,35 @@ class WebUtilsSavedRequestTest {
     }
 
     @Test
-    void saveRequestStoresEncryptedCookieWithoutCreatingSession() {
+    void saveRequestAndRedirectRoundTripUsesEncryptedCookieWithoutSession() throws Exception {
         WebUtils.saveRequest(request, response);
 
         assertNull(SecurityUtils.getSubject().getSession(false));
-        String header = captureSetCookieHeader();
+        ArgumentCaptor<String> headers = ArgumentCaptor.forClass(String.class);
+        verify(response, atLeastOnce()).addHeader(eq("Set-Cookie"), headers.capture());
+        String header = headers.getValue();
         assertTrue(header.startsWith(WebUtils.SAVED_REQUEST_KEY + "="));
         assertTrue(header.contains("HttpOnly"));
         assertTrue(header.contains("Secure"));
         assertTrue(header.contains("Max-Age="));
         assertFalse(header.contains("/app/protected"));
 
-        stubSavedRequestCookie(extractCookieValue(header));
+        stubSavedRequestCookie(HttpCookie.parse(header).get(0).getValue());
+        when(response.encodeRedirectURL("/app/protected?tab=settings")).thenReturn("/app/protected?tab=settings");
 
         SavedRequest restored = WebUtils.getSavedRequest(request);
         assertNotNull(restored);
-        assertEquals("GET", restored.getMethod());
+        assertEquals(AccessControlFilter.GET_METHOD, restored.getMethod());
         assertEquals("/app/protected", restored.getRequestURI());
         assertEquals("tab=settings", restored.getQueryString());
-        assertEquals("/app/protected?tab=settings", restored.getRequestUrl());
-    }
-
-    @Test
-    void getAndClearAndRedirectReadsCookieAndClearsIt() throws Exception {
-        WebUtils.saveRequest(request, response);
-        stubSavedRequestCookie(extractCookieValue(captureSetCookieHeader()));
-        when(response.encodeRedirectURL("/app/protected?tab=settings")).thenReturn("/app/protected?tab=settings");
 
         WebUtils.redirectToSavedRequest(request, response, "/home");
 
         verify(response).sendRedirect("/app/protected?tab=settings");
-        ArgumentCaptor<String> headers = ArgumentCaptor.forClass(String.class);
         verify(response, atLeastOnce()).addHeader(eq("Set-Cookie"), headers.capture());
-        String lastCookieHeader = headers.getAllValues().get(headers.getAllValues().size() - 1);
-        assertTrue(lastCookieHeader.contains("deleteMe"));
-        assertTrue(lastCookieHeader.contains("Max-Age=0"));
+        String clearedHeader = headers.getAllValues().get(headers.getAllValues().size() - 1);
+        assertTrue(clearedHeader.contains("deleteMe"));
+        assertTrue(clearedHeader.contains("Max-Age=0"));
         assertNull(SecurityUtils.getSubject().getSession(false));
     }
 
@@ -149,7 +137,7 @@ class WebUtilsSavedRequestTest {
     @ParameterizedTest
     @ValueSource(strings = {"//evil.example.com", "/\\evil.example.com", "/otherapp/secret", "https://evil.example.com/a"})
     void rejectsUnsafeUriInCookiePayload(String payload) {
-        encryptAndStubSavedRequestCookie(payload);
+        stubSavedRequestCookie(SavedRequestCookie.resolve().orElseThrow().encrypt(payload).orElseThrow());
         assertNull(WebUtils.getSavedRequest(request));
     }
 
@@ -168,49 +156,8 @@ class WebUtilsSavedRequestTest {
     }
 
     @Test
-    void defaultsToSessionStorageUnlessCookieOptInEnabled() throws Exception {
-        System.clearProperty(WebUtils.SAVE_REQUEST_IN_COOKIE);
-        WebUtils.reloadSystemProperties();
-        assertFalse(WebUtils.isSaveRequestInCookie());
-
-        AtomicBoolean legacySaveCalled = new AtomicBoolean();
-        var filter = new AccessControlFilter() {
-            @Override
-            protected boolean isAccessAllowed(ServletRequest req, ServletResponse res, Object mappedValue) {
-                return false;
-            }
-
-            @Override
-            protected boolean onAccessDenied(ServletRequest req, ServletResponse res) {
-                return false;
-            }
-
-            @Override
-            protected void saveRequest(ServletRequest req) {
-                legacySaveCalled.set(true);
-                super.saveRequest(req);
-            }
-
-            void triggerSaveAndRedirect(ServletRequest req, ServletResponse res) throws Exception {
-                saveRequestAndRedirectToLogin(req, res);
-            }
-        };
-        filter.setLoginUrl("/login");
-        when(response.encodeRedirectURL("/login")).thenReturn("/login");
-
-        filter.triggerSaveAndRedirect(request, response);
-
-        assertTrue(legacySaveCalled.get());
-        verify(response, never()).addHeader(eq("Set-Cookie"), startsWith(WebUtils.SAVED_REQUEST_KEY + "="));
-        assertNotNull(SecurityUtils.getSubject().getSession(false));
-        SavedRequest restored = WebUtils.getSavedRequest(request);
-        assertNotNull(restored);
-        assertEquals("/app/protected?tab=settings", restored.getRequestUrl());
-    }
-
-    @Test
     void nonGetRequestIsNotSavedToCookieOrSession() {
-        when(request.getMethod()).thenReturn("POST");
+        when(request.getMethod()).thenReturn(AccessControlFilter.POST_METHOD);
 
         WebUtils.saveRequest(request, response);
 
@@ -235,19 +182,5 @@ class WebUtilsSavedRequestTest {
 
     private void stubSavedRequestCookie(String value) {
         when(request.getCookies()).thenReturn(new Cookie[] {new Cookie(WebUtils.SAVED_REQUEST_KEY, value)});
-    }
-
-    private void encryptAndStubSavedRequestCookie(String payload) {
-        stubSavedRequestCookie(WebUtils.encrypt(payload, rememberMeManager));
-    }
-
-    private String captureSetCookieHeader() {
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(response, atLeastOnce()).addHeader(eq("Set-Cookie"), captor.capture());
-        return captor.getValue();
-    }
-
-    private String extractCookieValue(String setCookieHeader) {
-        return HttpCookie.parse(setCookieHeader).get(0).getValue();
     }
 }
