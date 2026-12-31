@@ -21,6 +21,8 @@ package org.apache.shiro.web.session.mgt
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.HttpSession
+import org.apache.shiro.session.ExpiredSessionException
+import org.apache.shiro.session.InvalidSessionException
 import org.apache.shiro.session.mgt.SessionContext
 import org.apache.shiro.session.mgt.SessionKey
 import org.apache.shiro.web.session.HttpServletSession
@@ -175,6 +177,59 @@ class ServletContainerSessionManagerTest {
         def session = mgr.getSession(key)
 
         assertNull session
+
+        verify request, response, httpSession
+    }
+
+    @Test
+    void testGetSessionOlderThanMaximumLifetime() {
+        def request = createStrictMock(HttpServletRequest)
+        def response = createStrictMock(HttpServletResponse)
+        def httpSession = createStrictMock(HttpSession)
+
+        expect(request.getSession(false)).andReturn httpSession
+        expect(httpSession.creationTime).andReturn System.currentTimeMillis() - 60_000
+        httpSession.invalidate()
+
+        replay request, response, httpSession
+
+        def mgr = new ServletContainerSessionManager(maximumSessionLifetime: 30_000)
+        assertThrows(ExpiredSessionException, { mgr.getSession(new WebSessionKey(request, response)) })
+
+        verify request, response, httpSession
+    }
+
+    @Test
+    void testGetSessionWithinMaximumLifetime() {
+        def request = createStrictMock(HttpServletRequest)
+        def response = createStrictMock(HttpServletResponse)
+        def httpSession = createStrictMock(HttpSession)
+
+        expect(request.getSession(false)).andReturn httpSession
+        expect(httpSession.creationTime).andReturn System.currentTimeMillis() - 60_000
+        expect(request.remoteHost).andReturn null
+
+        replay request, response, httpSession
+
+        def mgr = new ServletContainerSessionManager(maximumSessionLifetime: 90_000)
+        assertSame httpSession, mgr.getSession(new WebSessionKey(request, response)).httpSession
+
+        verify request, response, httpSession
+    }
+
+    @Test
+    void testGetSessionInvalidatedByAnotherRequest() {
+        def request = createStrictMock(HttpServletRequest)
+        def response = createStrictMock(HttpServletResponse)
+        def httpSession = createStrictMock(HttpSession)
+
+        expect(request.getSession(false)).andReturn httpSession
+        expect(httpSession.creationTime).andThrow new IllegalStateException()
+
+        replay request, response, httpSession
+
+        def mgr = new ServletContainerSessionManager(maximumSessionLifetime: 30_000)
+        assertThrows(InvalidSessionException, { mgr.getSession(new WebSessionKey(request, response)) })
 
         verify request, response, httpSession
     }
