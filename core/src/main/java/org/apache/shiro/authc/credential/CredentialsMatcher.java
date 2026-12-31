@@ -50,6 +50,23 @@ public interface CredentialsMatcher {
     boolean doCredentialsMatch(AuthenticationToken token, AuthenticationInfo info);
 
     /**
+     * Called by a realm right before it caches the {@code info}, for example to replace a plaintext password by a hash.
+     * The matcher may change the {@code info}, but its {@link #doCredentialsMatch doCredentialsMatch} method must then be
+     * able to match what was stored.
+     * <p/>
+     * The {@code token} is not verified at this point, its credentials can be wrong.  The {@code info} may be a shared
+     * instance: a realm that keeps its accounts in memory can return the same object for each attempt.
+     * <p/>
+     * The default implementation leaves the {@code info} unchanged.
+     *
+     * @param token the {@code AuthenticationToken} submitted during the authentication attempt
+     * @param info  the {@code AuthenticationInfo} that is going to be cached
+     * @since 3.1.0
+     */
+    default void beforeCaching(AuthenticationToken token, AuthenticationInfo info) {
+    }
+
+    /**
      * Create simulated credentials in case of a non-existent user trying to log in.
      *
      * <p>Implementations must make sure to use an algorithm which is also used by users, which
