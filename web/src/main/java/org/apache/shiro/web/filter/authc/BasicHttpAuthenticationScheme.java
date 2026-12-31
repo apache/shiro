@@ -25,39 +25,42 @@ import org.apache.shiro.lang.codec.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Optional;
+
 /**
- * {@link HttpAuthenticationScheme} implementation for HTTP Basic authentication.
+ * HTTP Basic authentication scheme.
  *
  * @since 3.1.0
  */
-public class BasicHttpAuthenticationScheme extends AbstractHttpAuthenticationScheme {
+public class BasicHttpAuthenticationScheme implements HttpAuthenticationScheme {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BasicHttpAuthenticationScheme.class);
 
-    public BasicHttpAuthenticationScheme() {
-        super(HttpServletRequest.BASIC_AUTH);
+    record Credentials(String username, String password) {
     }
 
     @Override
-    protected AuthenticationToken createToken(String credentials, boolean rememberMe, String host) {
-        String[] prinCred = decodePrincipalsAndCredentials(credentials);
-        if (prinCred == null) {
-            return new UsernamePasswordToken("", "", rememberMe, host);
-        }
-        String username = prinCred[0];
-        String password = prinCred.length > 1 ? prinCred[1] : "";
-        return new UsernamePasswordToken(username, password, rememberMe, host);
+    public String getName() {
+        return HttpServletRequest.BASIC_AUTH;
     }
 
-    static String[] decodePrincipalsAndCredentials(String encoded) {
+    @Override
+    public AuthenticationToken createToken(String credentials, boolean rememberMe, String host) {
+        return decode(credentials)
+                .map(c -> new UsernamePasswordToken(c.username(), c.password(), rememberMe, host))
+                .orElseGet(() -> new UsernamePasswordToken("", "", rememberMe, host));
+    }
+
+    static Optional<Credentials> decode(String encoded) {
         if (encoded == null || encoded.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
         try {
-            return Base64.decodeToString(encoded).split(":", 2);
+            String[] parts = Base64.decodeToString(encoded).split(":", 2);
+            return Optional.of(new Credentials(parts[0], parts.length > 1 ? parts[1] : ""));
         } catch (IllegalArgumentException e) {
             LOGGER.debug("Unable to Base64 decode Basic authentication header", e);
-            return null;
+            return Optional.empty();
         }
     }
 }

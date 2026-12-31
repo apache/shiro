@@ -89,50 +89,27 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
 
     private boolean allowPreFlightRequests = true;
 
-    private List<HttpAuthenticationScheme> schemes;
+    private String authcScheme = HttpServletRequest.BASIC_AUTH;
 
-    /**
-     * Creates a filter defaulting to HTTP Basic authentication ({@link BasicHttpAuthenticationScheme}).
-     */
-    public HttpAuthenticationFilter() {
-        this(new BasicHttpAuthenticationScheme());
-    }
+    private String authzScheme = HttpServletRequest.BASIC_AUTH;
 
-    /**
-     * Creates a filter configured with the given default {@link HttpAuthenticationScheme}.
-     *
-     * @param defaultScheme the initial authentication scheme
-     * @since 3.1.0
-     */
-    protected HttpAuthenticationFilter(HttpAuthenticationScheme defaultScheme) {
-        this.schemes = List.of(defaultScheme);
-    }
+    private List<HttpAuthenticationScheme> schemes = List.of();
 
-    /**
-     * Returns the configured {@link HttpAuthenticationScheme}s evaluated by this filter.
-     *
-     * @return an unmodifiable list of configured authentication schemes
-     * @since 3.1.0
-     */
     public List<HttpAuthenticationScheme> getSchemes() {
         return schemes;
     }
 
     /**
-     * Sets the {@link HttpAuthenticationScheme}s evaluated by this filter.
-     * Incoming {@code Authorization} headers are dispatched to the first matching scheme
-     * and {@code 401} challenges include a {@code WWW-Authenticate} header for each configured scheme.
-     * <p/>
-     * Can be configured in {@code shiro.ini} as a comma-separated list of scheme references, e.g.
-     * {@code authcHttp.schemes = $basic, $bearer}.
+     * Configures the authentication schemes evaluated in order for incoming requests and challenges.
+     * Can be set in {@code shiro.ini} as {@code filter.schemes = $basic, $bearer}.
      *
-     * @param schemes the authentication schemes to support, or {@code null}/empty to reset to HTTP Basic
      * @since 3.1.0
      */
     public void setSchemes(List<HttpAuthenticationScheme> schemes) {
-        this.schemes = schemes == null || schemes.isEmpty()
-                ? List.of(new BasicHttpAuthenticationScheme())
-                : List.copyOf(schemes);
+        if (schemes == null || schemes.isEmpty()) {
+            throw new IllegalArgumentException("schemes must not be null or empty");
+        }
+        this.schemes = List.copyOf(schemes);
     }
 
     /**
@@ -180,7 +157,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @return the Http 'Authorization' header value that this filter will respond to as indicating a login request
      */
     public String getAuthzScheme() {
-        return schemes.get(0).getName();
+        return authzScheme;
     }
 
     /**
@@ -193,7 +170,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      *                    indicating a login request.
      */
     public void setAuthzScheme(String authzScheme) {
-        updateDefaultSchemeName(authzScheme);
+        this.authzScheme = authzScheme;
     }
 
     /**
@@ -205,7 +182,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @see #sendChallenge
      */
     public String getAuthcScheme() {
-        return getAuthzScheme();
+        return authcScheme;
     }
 
     /**
@@ -217,13 +194,7 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @see #sendChallenge
      */
     public void setAuthcScheme(String authcScheme) {
-        updateDefaultSchemeName(authcScheme);
-    }
-
-    private void updateDefaultSchemeName(String schemeName) {
-        if (schemes.size() == 1 && schemes.get(0) instanceof AbstractHttpAuthenticationScheme scheme) {
-            scheme.setName(schemeName);
-        }
+        this.authcScheme = authcScheme;
     }
 
     /**
@@ -378,20 +349,22 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @return {@code true} if any configured scheme supports the header value.
      */
     protected boolean isLoginAttempt(String authzHeader) {
-        return findMatchingScheme(authzHeader).isPresent();
+        return AuthorizationHeader.parse(authzHeader)
+                .filter(header -> schemes.isEmpty()
+                        ? header.scheme().equalsIgnoreCase(getAuthzScheme())
+                        : findScheme(header.scheme()).isPresent())
+                .isPresent();
     }
 
-    private Optional<HttpAuthenticationScheme> findMatchingScheme(String authzHeader) {
+    private Optional<HttpAuthenticationScheme> findScheme(String schemeName) {
         return schemes.stream()
-                .filter(scheme -> scheme.supports(authzHeader))
+                .filter(scheme -> scheme.getName().equalsIgnoreCase(schemeName))
                 .findFirst();
     }
 
     /**
      * Builds the challenge for authorization by setting a HTTP <code>401</code> (Unauthorized) status as well as the
      * response's {@link #AUTHENTICATE_HEADER AUTHENTICATE_HEADER}.
-     * <p/>
-     * A {@code WWW-Authenticate} header is emitted for each configured {@link HttpAuthenticationScheme}.
      *
      * @param request  incoming ServletRequest, ignored by this implementation
      * @param response outgoing ServletResponse
@@ -403,16 +376,18 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
         HttpServletResponse httpResponse = WebUtils.toHttp(response);
         httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         String appName = getApplicationName();
-        schemes.stream()
-                .map(scheme -> scheme.getChallengeHeaderValue(appName))
-                .forEach(header -> httpResponse.addHeader(AUTHENTICATE_HEADER, header));
+        if (schemes.isEmpty()) {
+            httpResponse.addHeader(AUTHENTICATE_HEADER, getAuthcScheme() + " realm=\"" + appName + "\"");
+        } else {
+            schemes.stream()
+                    .map(scheme -> scheme.getChallengeHeaderValue(appName))
+                    .forEach(header -> httpResponse.addHeader(AUTHENTICATE_HEADER, header));
+        }
         return false;
     }
 
     /**
-     * Creates an {@link AuthenticationToken} for use during login attempt by dispatching the
-     * {@link #getAuthzHeader(ServletRequest) Authorization header} to the first matching configured
-     * {@link HttpAuthenticationScheme}.
+     * Creates an AuthenticationToken for use during login attempt with the provided credentials in the http header.
      *
      * @param request  incoming ServletRequest
      * @param response outgoing ServletResponse
@@ -421,13 +396,27 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
     @Override
     protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) {
         String authorizationHeader = getAuthzHeader(request);
-        boolean rememberMe = isRememberMe(request);
-        String host = getHost(request);
-        return findMatchingScheme(authorizationHeader)
-                .map(scheme -> scheme.createToken(authorizationHeader, request, response, rememberMe, host))
-                .orElseGet(() -> authorizationHeader == null || authorizationHeader.isEmpty()
-                        ? schemes.get(0).createToken(null, request, response, rememberMe, host)
-                        : null);
+        if (!schemes.isEmpty()) {
+            boolean rememberMe = isRememberMe(request);
+            String host = getHost(request);
+            return AuthorizationHeader.parse(authorizationHeader)
+                    .flatMap(header -> findScheme(header.scheme())
+                            .map(scheme -> scheme.createToken(header.credentials(), rememberMe, host)))
+                    .orElseGet(() -> schemes.get(0).createToken("", rememberMe, host));
+        }
+
+        if (authorizationHeader == null || authorizationHeader.isEmpty()) {
+            return createToken("", "", request, response);
+        }
+
+        LOGGER.debug("Attempting to execute login with auth header");
+
+        String[] prinCred = getPrincipalsAndCredentials(authorizationHeader, request);
+        if (prinCred == null || prinCred.length < 2) {
+            String username = prinCred == null || prinCred.length == 0 ? "" : prinCred[0];
+            return createToken(username, "", request, response);
+        }
+        return createToken(prinCred[0], prinCred[1], request, response);
     }
 
     /**
@@ -444,14 +433,10 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @see #getAuthzHeader(ServletRequest)
      */
     protected String[] getPrincipalsAndCredentials(String authorizationHeader, ServletRequest request) {
-        if (authorizationHeader == null) {
-            return null;
-        }
-        String[] authTokens = authorizationHeader.trim().split("\\s+", 2);
-        if (authTokens.length < 2) {
-            return null;
-        }
-        return getPrincipalsAndCredentials(authTokens[0], authTokens[1]);
+        return AuthorizationHeader.parse(authorizationHeader)
+                .filter(header -> !header.credentials().isEmpty())
+                .map(header -> getPrincipalsAndCredentials(header.scheme(), header.credentials()))
+                .orElse(null);
     }
 
     /**
@@ -463,6 +448,18 @@ public class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @param value  the raw string value from the "Authorization" header.
      */
     protected String[] getPrincipalsAndCredentials(String scheme, String value) {
-        return null;
+        return BasicHttpAuthenticationScheme.decode(value)
+                .map(c -> new String[] {c.username(), c.password()})
+                .orElse(null);
+    }
+
+    private record AuthorizationHeader(String scheme, String credentials) {
+        static Optional<AuthorizationHeader> parse(String header) {
+            if (header == null || header.isBlank()) {
+                return Optional.empty();
+            }
+            String[] parts = header.trim().split("\\s+", 2);
+            return Optional.of(new AuthorizationHeader(parts[0], parts.length > 1 ? parts[1] : ""));
+        }
     }
 }

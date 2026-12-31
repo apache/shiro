@@ -22,20 +22,21 @@ import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.BearerToken;
 
 /**
- * {@link HttpAuthenticationScheme} implementation for HTTP Bearer token authentication.
+ * HTTP Bearer authentication scheme.
  *
  * @since 3.1.0
  */
-public class BearerHttpAuthenticationScheme extends AbstractHttpAuthenticationScheme {
+public class BearerHttpAuthenticationScheme implements HttpAuthenticationScheme {
 
     private static final String BEARER = "Bearer";
 
-    public BearerHttpAuthenticationScheme() {
-        super(BEARER);
+    @Override
+    public String getName() {
+        return BEARER;
     }
 
     @Override
-    protected AuthenticationToken createToken(String credentials, boolean rememberMe, String host) {
-        return new BearerToken(credentials, host);
+    public AuthenticationToken createToken(String credentials, boolean rememberMe, String host) {
+        return new BearerToken(credentials != null ? credentials : "", host);
     }
 }

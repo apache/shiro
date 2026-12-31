@@ -18,6 +18,10 @@
  */
 package org.apache.shiro.web.filter.authc;
 
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+
 /**
  * Requires the requesting user to be {@link org.apache.shiro.subject.Subject#isAuthenticated() authenticated} for the
  * request to continue, and if they're not, requires the user to login via the HTTP Basic protocol-specific challenge.
@@ -38,7 +42,7 @@ package org.apache.shiro.web.filter.authc;
  * <li>The client then sends another request for the same resource with the following header:<br/>
  * <p><code>Authorization: Basic <em>Base64_encoded_username_and_password</em></code></p></li>
  * </ol>
- * The {@link #onAccessDenied(jakarta.servlet.ServletRequest, jakarta.servlet.ServletResponse)} method will
+ * The {@link #onAccessDenied(ServletRequest, ServletResponse)} method will
  * only be called if the subject making the request is not
  * {@link org.apache.shiro.subject.Subject#isAuthenticated() authenticated}
  *
@@ -49,20 +53,27 @@ package org.apache.shiro.web.filter.authc;
 public class BasicHttpAuthenticationFilter extends HttpAuthenticationFilter {
 
     public BasicHttpAuthenticationFilter() {
-        super(new BasicHttpAuthenticationScheme());
+        setAuthcScheme(HttpServletRequest.BASIC_AUTH);
+        setAuthzScheme(HttpServletRequest.BASIC_AUTH);
     }
 
     /**
      * Returns the username and password pair based on the specified <code>encoded</code> String obtained from
      * the request's authorization header.
+     * <p/>
+     * Per RFC 2617, the default implementation first Base64 decodes the string and then splits the resulting decoded
+     * string into two based on the ":" character.  That is:
+     * <p/>
+     * <code>String decoded = Base64.decodeToString(encoded);<br/>
+     * return decoded.split(":");</code>
      *
      * @param scheme  the {@link #getAuthcScheme() authcScheme} found in the request
-     *                {@link #getAuthzHeader(jakarta.servlet.ServletRequest) authzHeader}.
+     *                {@link #getAuthzHeader(ServletRequest) authzHeader}.
      * @param encoded the Base64-encoded username:password value found after the scheme in the header
      * @return the username (index 0)/password (index 1) pair obtained from the encoded header data.
      */
     @Override
     protected String[] getPrincipalsAndCredentials(String scheme, String encoded) {
-        return BasicHttpAuthenticationScheme.decodePrincipalsAndCredentials(encoded);
+        return super.getPrincipalsAndCredentials(scheme, encoded);
     }
 }
