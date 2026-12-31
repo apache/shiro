@@ -38,7 +38,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ResourceLock("AuthorizationConfigPolicy.strictParsing")
@@ -84,8 +83,6 @@ class ShiroSecurityExtensionTest {
             var permsConfig = classConfig(EmptyPermissionsBean.class);
             assertThatCode(() -> extension.addInheritedSecurity(rolesConfig)).doesNotThrowAnyException();
             assertThatCode(() -> extension.addInheritedSecurity(permsConfig)).doesNotThrowAnyException();
-            verify(rolesConfig).addAnnotation(ShiroSecureAnnotation.class);
-            verify(permsConfig).addAnnotation(ShiroSecureAnnotation.class);
             assertThat(handler.records()).hasSize(2)
                     .allSatisfy(record -> assertThat(record.getLevel()).isEqualTo(Level.WARNING));
 

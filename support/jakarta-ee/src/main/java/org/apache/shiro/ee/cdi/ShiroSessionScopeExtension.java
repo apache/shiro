@@ -29,9 +29,9 @@ import org.apache.shiro.cdi.ShiroSecureAnnotation;
 public class ShiroSessionScopeExtension implements BuildCompatibleExtension {
     @Discovery
     public void registerContexts(MetaAnnotations metaAnnotations) {
-        metaAnnotations.addContext(ShiroSessionScoped.class, true, ShiroScopeContext.SessionScopeContext.class);
-        metaAnnotations.addContext(ShiroFacesViewScoped.class, true, ShiroScopeContext.FacesViewScopeContext.class);
-        metaAnnotations.addContext(ShiroOmniViewScoped.class, true, ShiroScopeContext.OmniViewScopeContext.class);
+        metaAnnotations.addContext(ShiroSessionScoped.class, ShiroScopeContext.SessionScopeContext.class);
+        metaAnnotations.addContext(ShiroFacesViewScoped.class, ShiroScopeContext.FacesViewScopeContext.class);
+        metaAnnotations.addContext(ShiroOmniViewScoped.class, ShiroScopeContext.OmniViewScopeContext.class);
     }
 
     @Enhancement(types = Object.class, withSubtypes = true, withAnnotations = SessionScoped.class)

@@ -24,7 +24,6 @@ import jakarta.enterprise.inject.build.compatible.spi.ClassConfig;
 import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
 import jakarta.inject.Scope;
 
-import lombok.SneakyThrows;
 import org.apache.shiro.aop.AnnotationHierarchy;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresGuest;
@@ -33,6 +32,7 @@ import org.apache.shiro.authz.annotation.RequiresRoles;
 import org.apache.shiro.authz.annotation.RequiresUser;
 import org.apache.shiro.authz.aop.AuthorizationAnnotations;
 import org.apache.shiro.authz.aop.AuthorizingAnnotationHandler.AuthorizationConfigPolicy;
+import org.apache.shiro.lang.util.ClassUtils;
 
 /**
  * Automatically apply Shiro security to all appropriate beans.
@@ -47,7 +47,7 @@ public class ShiroSecurityExtension implements BuildCompatibleExtension {
             RequiresRoles.class, RequiresUser.class, RolesAllowed.class,
             PermitAll.class, DenyAll.class})
     public void addSecurity(ClassConfig classConfig) {
-        AuthorizationConfigPolicy.validateHierarchy(loadClass(classConfig));
+        AuthorizationConfigPolicy.validateHierarchy(ClassUtils.forName(classConfig.info().name()));
         classConfig.addAnnotation(ShiroSecureAnnotation.class);
     }
 
@@ -68,7 +68,7 @@ public class ShiroSecurityExtension implements BuildCompatibleExtension {
      * @param classConfig the type being processed
      */
     public static void applyInheritedSecurity(ClassConfig classConfig) {
-        Class<?> type = loadClass(classConfig);
+        Class<?> type = ClassUtils.forName(classConfig.info().name());
         if (Stream.concat(Stream.of(type.getSuperclass()), Stream.of(type.getInterfaces()))
                 .filter(parent -> parent != null && parent != Object.class)
                 .anyMatch(parent -> AuthorizationAnnotations.allTypes().stream()
@@ -76,10 +76,5 @@ public class ShiroSecurityExtension implements BuildCompatibleExtension {
             AuthorizationConfigPolicy.validateHierarchy(type);
             classConfig.addAnnotation(ShiroSecureAnnotation.class);
         }
-    }
-
-    @SneakyThrows
-    private static Class<?> loadClass(ClassConfig classConfig) {
-        return Class.forName(classConfig.info().name(), false, Thread.currentThread().getContextClassLoader());
     }
 }

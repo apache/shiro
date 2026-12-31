@@ -110,7 +110,7 @@ public class ShiroScopeContext implements AlterableContext, Serializable {
 
     @Override
     public void destroy(Contextual<?> contextual) {
-        // OmniFaces BeanStorage/ViewScopeManager only support bulk destroyBeans() on session stop/expiration.
+        // Native Shiro sessions only destroy beans when the session ends.
         if (isWebContainerSessions()
                 && CDI.current().getBeanManager().getContext(webScopeType) instanceof AlterableContext alterable) {
             alterable.destroy(contextual);
