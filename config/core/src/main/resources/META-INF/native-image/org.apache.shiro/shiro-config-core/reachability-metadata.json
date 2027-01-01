@@ -1,0 +1,69 @@
+{
+  "reflection": [
+    {
+      "type": "org.apache.shiro.config.format.YamlConfigurationFormat",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.shiro.config.format.TomlConfigurationFormat",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.shiro.config.format.JsonConfigurationFormat",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.apache.shiro.config.format.JsonConfigurationFormat$WithComments",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.format.YamlConfigurationFormat"
+      },
+      "type": "org.snakeyaml.engine.v2.api.Load"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.format.TomlConfigurationFormat"
+      },
+      "type": "org.tomlj.Toml"
+    },
+    {
+      "condition": {
+        "typeReached": "org.apache.shiro.config.format.JsonConfigurationFormat"
+      },
+      "type": "jakarta.json.Json"
+    }
+  ],
+  "resources": [
+    {
+      "glob": "META-INF/services/org.apache.shiro.config.ConfigurationFormat"
+    },
+    {
+      "glob": "shiro.*"
+    },
+    {
+      "glob": "META-INF/shiro.*"
+    }
+  ]
+}

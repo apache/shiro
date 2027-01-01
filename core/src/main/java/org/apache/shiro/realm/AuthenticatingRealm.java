@@ -509,9 +509,12 @@ public abstract class AuthenticatingRealm extends CachingRealm implements Initia
      * Caches the specified info if authentication caching
      * {@link #isAuthenticationCachingEnabled(AuthenticationToken, AuthenticationInfo) isEnabled}
      * for the specific token/info pair and a cache instance is available to be used.
+     * <p/>
+     * The info is the result of the account lookup and is cached before the submitted credentials are matched,
+     * so that repeated attempts with wrong credentials do not reach the data source each time.
      *
-     * @param token the authentication token submitted which resulted in a successful authentication attempt.
-     * @param info  the AuthenticationInfo to cache as a result of the successful authentication attempt.
+     * @param token the authentication token submitted for the authentication attempt.
+     * @param info  the AuthenticationInfo returned by the account lookup for that token.
      * @since 1.2
      */
     private void cacheAuthenticationInfoIfPossible(AuthenticationToken token, AuthenticationInfo info) {

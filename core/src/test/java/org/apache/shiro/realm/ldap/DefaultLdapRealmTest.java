@@ -140,6 +140,22 @@ public class DefaultLdapRealmTest {
         });
     }
 
+    @Test
+    void clearingTokenDoesNotAlterAuthenticationInfo() throws NamingException {
+        realm.setUserDnTemplate("uid={0},ou=users,dc=mycompany,dc=com");
+        LdapContextFactory factory = createNiceMock(LdapContextFactory.class);
+        realm.setContextFactory(factory);
+        expect(factory.getLdapContext(isA(Object.class), isA(Object.class)))
+                .andReturn(createNiceMock(LdapContext.class));
+        replay(factory);
+
+        var token = new UsernamePasswordToken("jsmith", "secret");
+        var info = realm.getAuthenticationInfo(token);
+        token.clear();
+
+        assertThat(info.getCredentials()).isEqualTo("secret".toCharArray());
+    }
+
     /**
      * This test simulates that if a non-String principal (i.e. not a username) is passed as the LDAP principal, that
      * it is not altered into a User DN and is passed as-is.  This will allow principals to be things like X.509

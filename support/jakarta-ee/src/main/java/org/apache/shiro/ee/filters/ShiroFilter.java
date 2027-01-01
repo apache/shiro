@@ -22,6 +22,8 @@ import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isShiroEED
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isXForwardedProtoDisabled;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Proxy;
 import java.nio.charset.Charset;
 import java.security.Principal;
 import java.util.regex.Pattern;
@@ -56,7 +58,6 @@ import org.apache.shiro.web.subject.WebSubject;
 import org.apache.shiro.web.subject.WebSubjectContext;
 import org.apache.shiro.web.util.WebUtils;
 import org.omnifaces.util.Servlets;
-import org.omnifaces.util.Utils;
 
 /**
  * Stops JEE server from interpreting Shiro principal as direct EJB principal,
@@ -79,6 +80,7 @@ import org.omnifaces.util.Utils;
 public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
     private static final String X_FORWARDED_PROTO = "X-Forwarded-Proto";
     private static final Pattern HTTP_TO_HTTPS = Pattern.compile("^\\s*http(.*)");
+    private static final Pattern ROOT_RELATIVE = Pattern.compile("/(?!/)");
 
     private static class WrappedRequest extends ShiroHttpServletRequest {
         @Getter(value = AccessLevel.PRIVATE, lazy = true)
@@ -137,19 +139,37 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
 
     private static class WrappedResponse extends HttpServletResponseWrapper {
         private final ServletRequest request;
+        @Delegate(types = Redirects.class)
+        @Getter(value = AccessLevel.PRIVATE, lazy = true)
+        private final HttpServletResponse redirects = createRedirects();
+
+        @SuppressWarnings("unused")
+        private interface Redirects {
+            void sendRedirect(String location) throws IOException;
+            void sendRedirect(String location, int sc) throws IOException;
+            void sendRedirect(String location, boolean clearBuffer) throws IOException;
+            void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException;
+        }
 
         WrappedResponse(HttpServletResponse response, ServletRequest request) {
             super(response);
             this.request = request;
         }
 
-        @Override
-        public void sendRedirect(String location) throws IOException {
-            if (!Utils.startsWithOneOf(location, "http://", "https://")
+        private HttpServletResponse createRedirects() {
+            return (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[] {HttpServletResponse.class}, (proxy, method, args) -> {
+                        args[0] = withRequestDomain((String) args[0]);
+                        return MethodHandles.publicLookup().unreflect(method).bindTo(getResponse()).invokeWithArguments(args);
+                    });
+        }
+
+        private String withRequestDomain(String location) {
+            if (ROOT_RELATIVE.matcher(location).lookingAt()
                     && !isShiroEERedirectDisabled(request.getServletContext())) {
-                location = Servlets.getRequestDomainURL(WebUtils.toHttp(request)) + location;
+                return Servlets.getRequestDomainURL(WebUtils.toHttp(request)) + location;
             }
-            super.sendRedirect(location);
+            return location;
         }
     }
 
@@ -198,7 +218,7 @@ public class ShiroFilter extends org.apache.shiro.web.servlet.ShiroFilter {
         if (isShiroEEDisabled(request.getServletContext()) || !(request instanceof HttpServletRequest)) {
             return super.prepareServletResponse(request, response, chain);
         } else {
-            return new WrappedResponse(WebUtils.toHttp(response), request);
+            return new WrappedResponse(WebUtils.toHttp(super.prepareServletResponse(request, response, chain)), request);
         }
     }
 

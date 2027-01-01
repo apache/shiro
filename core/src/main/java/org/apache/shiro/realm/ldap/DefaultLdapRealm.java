@@ -408,7 +408,10 @@ public class DefaultLdapRealm extends AuthorizingRealm {
     protected AuthenticationInfo createAuthenticationInfo(AuthenticationToken token, Object ldapPrincipal,
                                                           Object ldapCredentials, LdapContext ldapContext)
             throws NamingException {
-        return new SimpleAuthenticationInfo(token.getPrincipal(), token.getCredentials(), getName());
+        // copy, so that clearing the token does not alter the returned (and possibly cached) info
+        return new SimpleAuthenticationInfo(token.getPrincipal(),
+                token.getCredentials() instanceof char[] chars ? chars.clone()
+                : token.getCredentials() instanceof byte[] bytes ? bytes.clone() : token.getCredentials(), getName());
     }
 
 

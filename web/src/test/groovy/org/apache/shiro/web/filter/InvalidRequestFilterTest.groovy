@@ -73,9 +73,18 @@ class InvalidRequestFilterTest {
         assertPathBlocked(filter, "/%3bsomething")
         assertPathBlocked(filter, "/%3Bsomething")
         assertPathBlocked(filter, "/\u0019something")
+        assertPathBlocked(filter, "\t")
+        assertPathBlocked(filter, "\r\n")
+        assertPathBlocked(filter, "\n")
+        assertPathBlocked(filter, "\r")
 
         assertPathBlocked(filter, "/something", "/;something")
         assertPathBlocked(filter, "/something", "/something", "/;")
+        assertPathBlocked(filter, "/something", "\r\n")
+        assertPathBlocked(filter, "/something", "/something", "\t")
+
+        assertPathAllowed(filter, "")
+        assertPathAllowed(filter, " ")
     }
 
     @Test
@@ -111,6 +120,7 @@ class InvalidRequestFilterTest {
         filter.setBlockPathTraversal(InvalidRequestFilter.PathTraversalBlockMode.STRICT)
         assertThat "filter.blockEncodedPeriod expected to be true", filter.isBlockEncodedPeriod()
         assertThat "filter.blockEncodedForwardSlash expected to be true", filter.isBlockEncodedForwardSlash()
+        assertThat "filter.blockRewriteTraversal expected to be true", filter.isBlockRewriteTraversal()
 
         assertPathBlocked(filter, "/something/../")
         assertPathBlocked(filter, "/something/../bar")
@@ -163,9 +173,13 @@ class InvalidRequestFilterTest {
         assertPathBlocked(filter, "/%3bsomething")
         assertPathBlocked(filter, "/%3Bsomething")
         assertPathAllowed(filter, "/\u0019something")
+        assertPathAllowed(filter, "\t")
+        assertPathAllowed(filter, "\r\n")
 
         assertPathAllowed(filter, "/something", "/\u0019something")
         assertPathAllowed(filter, "/something", "/something", "/\u0019")
+        assertPathAllowed(filter, "/something", "\r\n")
+        assertPathAllowed(filter, "/something", "/something", "\t")
     }
 
     @Test
@@ -188,6 +202,9 @@ class InvalidRequestFilterTest {
     void testAllowTraversal() {
         InvalidRequestFilter filter = new InvalidRequestFilter()
         filter.setBlockPathTraversal(InvalidRequestFilter.PathTraversalBlockMode.NO_BLOCK);
+        assertThat "filter.blockRewriteTraversal expected to be false", !filter.isBlockRewriteTraversal()
+        assertThat "filter.blockEncodedPeriod expected to be false", !filter.isBlockEncodedPeriod()
+        assertThat "filter.blockEncodedForwardSlash expected to be false", !filter.isBlockEncodedForwardSlash()
 
         assertPathAllowed(filter, "/something/../")
         assertPathAllowed(filter, "/something/../bar")

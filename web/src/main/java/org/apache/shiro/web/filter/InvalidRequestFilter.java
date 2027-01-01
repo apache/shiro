@@ -19,7 +19,6 @@
 
 package org.apache.shiro.web.filter;
 
-import org.apache.shiro.lang.util.StringUtils;
 import org.apache.shiro.web.util.WebUtils;
 
 import jakarta.servlet.ServletRequest;
@@ -83,10 +82,12 @@ public class InvalidRequestFilter extends AccessControlFilter {
     }
 
     private boolean isValid(String uri) {
-        return !StringUtils.hasText(uri)
-                || (!containsSemicolon(uri)
+        if (uri == null || uri.isEmpty()) {
+            return true;
+        }
+        return !containsSemicolon(uri)
                 && !containsBackslash(uri)
-                && !containsNonAsciiCharacters(uri))
+                && !containsNonAsciiCharacters(uri)
                 && !containsTraversal(uri);
     }
 
@@ -215,7 +216,7 @@ public class InvalidRequestFilter extends AccessControlFilter {
     }
 
     public boolean isBlockRewriteTraversal() {
-        return pathTraversalBlockMode == PathTraversalBlockMode.NORMAL;
+        return pathTraversalBlockMode != PathTraversalBlockMode.NO_BLOCK;
     }
 
     public void setBlockRewriteTraversal(boolean blockRewriteTraversal) {

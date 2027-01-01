@@ -34,20 +34,20 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.mockito.junit.jupiter.MockitoExtension;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_SECURE_COOKIES;
 
 /**
  * Secure saved-form cookies can't be planted by another host, since they are host-prefixed
  */
 @ExtendWith(MockitoExtension.class)
 class FormResubmitSupportCookiesTest {
-    private static final String SECURE_COOKIES = "org.apache.shiro.form-resubmit.secure-cookies";
     @Mock
     private ServletContext servletContext;
     @Mock
     private HttpServletResponse response;
 
     private Cookie added(boolean secure, String contextPath, int maxAge) {
-        when(servletContext.getAttribute(SECURE_COOKIES)).thenReturn(secure);
+        when(servletContext.getAttribute(FORM_RESUBMIT_SECURE_COOKIES)).thenReturn(secure);
         when(servletContext.getContextPath()).thenReturn(contextPath);
         if (maxAge == 0) {
             deleteCookie(response, servletContext, SHIRO_FORM_DATA_KEY, true);

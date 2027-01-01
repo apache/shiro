@@ -19,6 +19,7 @@
 package org.apache.shiro.ini;
 
 import org.apache.shiro.config.ConfigurationException;
+import org.apache.shiro.config.ConfigurationFormats;
 import org.apache.shiro.config.Ini;
 import org.apache.shiro.config.ogdl.ReflectionBuilder;
 import org.apache.shiro.mgt.DefaultSecurityManager;
@@ -53,7 +54,7 @@ public class IniSecurityManagerFactory extends IniFactorySupport<SecurityManager
     /**
      * main section name.
      */
-    public static final String MAIN_SECTION_NAME = "main";
+    public static final String MAIN_SECTION_NAME = ConfigurationFormats.MAIN_SECTION_NAME;
 
     /**
      * security manager name.

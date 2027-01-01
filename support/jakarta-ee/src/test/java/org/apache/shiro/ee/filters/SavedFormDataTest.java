@@ -14,20 +14,31 @@
 package org.apache.shiro.ee.filters;
 
 import static org.apache.shiro.ee.filters.FormResubmitSupport.FORM_DATA_CACHE;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.FORM_URL_ENCODED;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.SAME_ORIGIN;
+import static org.apache.shiro.ee.filters.FormResubmitSupport.SEC_FETCH_SITE;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.SHIRO_FORM_DATA_KEY;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.getSavedFormDataKey;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.hasSavedFormData;
 import static org.apache.shiro.ee.filters.FormResubmitSupport.isFormDataDiscarded;
 import static org.apache.shiro.ee.filters.Forms.DISCARD_FORM_DATA_PARAMETER;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_MAX_SIZE_PARAM;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_SECURE_COOKIES;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import java.util.UUID;
 import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.shiro.ee.filters.FormResubmitSupport.HttpMethod;
 import org.apache.shiro.cache.MemoryConstrainedCacheManager;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.util.ThreadContext;
@@ -108,7 +119,7 @@ class SavedFormDataTest {
     @Test
     void savedRequestDeletionMatchesThePlainCookieEvenWithSecureFormCookies() throws Exception {
         securityManager.setRememberMeManager(new CookieRememberMeManager());
-        when(servletContext.getAttribute("org.apache.shiro.form-resubmit.secure-cookies")).thenReturn(Boolean.TRUE);
+        when(servletContext.getAttribute(FORM_RESUBMIT_SECURE_COOKIES)).thenReturn(Boolean.TRUE);
         when(servletContext.getContextPath()).thenReturn("/myapp");
         when(servletContext.getSessionTimeout()).thenReturn(1);
         when(request.getContextPath()).thenReturn("/myapp");
@@ -132,7 +143,7 @@ class SavedFormDataTest {
     @Test
     void savedRequestAtRootContextUsesRootCookiePath() throws Exception {
         securityManager.setRememberMeManager(new CookieRememberMeManager());
-        when(servletContext.getAttribute("org.apache.shiro.form-resubmit.secure-cookies")).thenReturn(Boolean.TRUE);
+        when(servletContext.getAttribute(FORM_RESUBMIT_SECURE_COOKIES)).thenReturn(Boolean.TRUE);
         when(servletContext.getContextPath()).thenReturn("");
         when(servletContext.getSessionTimeout()).thenReturn(1);
         when(request.getContextPath()).thenReturn("");
@@ -148,5 +159,23 @@ class SavedFormDataTest {
         assertThat(saved.getPath()).isEqualTo("/");
         assertThat(deleted.getPath()).isEqualTo(saved.getPath());
         verify(response).sendRedirect("/admin/");
+    }
+
+    @Test
+    void oversizedFormIsNotSaved() throws Exception {
+        when(request.getMethod()).thenReturn(HttpMethod.POST);
+        when(request.getContentType()).thenReturn(FORM_URL_ENCODED);
+        when(request.getHeader(SEC_FETCH_SITE)).thenReturn(SAME_ORIGIN);
+        when(request.getContextPath()).thenReturn("");
+        when(servletContext.getContextPath()).thenReturn("");
+        when(servletContext.getAttribute(FORM_RESUBMIT_MAX_SIZE_PARAM)).thenReturn(1);
+        var input = mock(ServletInputStream.class);
+        when(input.readNBytes(1)).thenReturn("a".getBytes());
+        when(input.read()).thenReturn(1);
+        when(request.getInputStream()).thenReturn(input);
+        FormResubmitSupport.savePostDataForResubmit(request, response, "/login");
+        assertThat(securityManager.getCacheManager().getCache(FORM_DATA_CACHE).size()).isZero();
+        verify(response, never()).addCookie(any());
+        verify(response).sendRedirect(startsWith("/login"));
     }
 }

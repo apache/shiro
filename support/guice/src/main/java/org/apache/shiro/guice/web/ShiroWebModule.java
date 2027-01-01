@@ -289,7 +289,7 @@ public abstract class ShiroWebModule extends ShiroModule {
     /**
      * Binds the session manager.  Override this method in order to provide your own session manager binding.
      * <p/>
-     * By default, a {@link org.apache.shiro.web.session.mgt.DefaultWebSessionManager} is bound as an eager singleton.
+     * By default, a {@link org.apache.shiro.web.session.mgt.ServletContainerSessionManager} is bound as an eager singleton.
      *
      * @param bind
      */

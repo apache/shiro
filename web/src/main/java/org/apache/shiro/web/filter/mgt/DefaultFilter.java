@@ -18,7 +18,6 @@
  */
 package org.apache.shiro.web.filter.mgt;
 
-import org.apache.shiro.lang.util.ClassUtils;
 import org.apache.shiro.web.filter.InvalidRequestFilter;
 import org.apache.shiro.web.filter.authc.AnonymousFilter;
 import org.apache.shiro.web.filter.authc.BasicHttpAuthenticationFilter;
@@ -40,6 +39,7 @@ import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Enum representing all of the default Shiro Filter instances available to web applications.  Each filter instance is
@@ -52,84 +52,86 @@ public enum DefaultFilter {
     /**
      * anno filter
      */
-    anon(AnonymousFilter.class),
+    anon(AnonymousFilter.class, AnonymousFilter::new),
 
     /**
      * authc filter.
      */
-    authc(FormAuthenticationFilter.class),
+    authc(FormAuthenticationFilter.class, FormAuthenticationFilter::new),
 
     /**
      * authc basic filter.
      */
-    authcBasic(BasicHttpAuthenticationFilter.class),
+    authcBasic(BasicHttpAuthenticationFilter.class, BasicHttpAuthenticationFilter::new),
 
     /**
      * authc bearer filter.
      */
-    authcBearer(BearerHttpAuthenticationFilter.class),
+    authcBearer(BearerHttpAuthenticationFilter.class, BearerHttpAuthenticationFilter::new),
 
     /**
      * ip filter.
      */
-    ip(IpFilter.class),
+    ip(IpFilter.class, IpFilter::new),
 
     /**
      * logout filter.
      */
-    logout(LogoutFilter.class),
+    logout(LogoutFilter.class, LogoutFilter::new),
 
     /**
      * no session creation filter.
      */
-    noSessionCreation(NoSessionCreationFilter.class),
+    noSessionCreation(NoSessionCreationFilter.class, NoSessionCreationFilter::new),
 
     /**
      * perms filter.
      */
-    perms(PermissionsAuthorizationFilter.class),
+    perms(PermissionsAuthorizationFilter.class, PermissionsAuthorizationFilter::new),
 
     /**
      * port filter.
      */
-    port(PortFilter.class),
+    port(PortFilter.class, PortFilter::new),
 
     /**
      * rest filter.
      */
-    rest(HttpMethodPermissionFilter.class),
+    rest(HttpMethodPermissionFilter.class, HttpMethodPermissionFilter::new),
 
     /**
      * roles filter.
      */
-    roles(RolesAuthorizationFilter.class),
+    roles(RolesAuthorizationFilter.class, RolesAuthorizationFilter::new),
 
     /**
      * ssl filter.
      */
-    ssl(SslFilter.class),
+    ssl(SslFilter.class, SslFilter::new),
 
     /**
      * user filter.
      */
-    user(UserFilter.class),
+    user(UserFilter.class, UserFilter::new),
     /**
      * invalid request filter.
      */
-    invalidRequest(InvalidRequestFilter.class),
+    invalidRequest(InvalidRequestFilter.class, InvalidRequestFilter::new),
     /**
      * no access filter.
      */
-    noAccess(NoAccessFilter.class);
+    noAccess(NoAccessFilter.class, NoAccessFilter::new);
 
     private final Class<? extends Filter> filterClass;
+    private final Supplier<? extends Filter> supplier;
 
-    DefaultFilter(Class<? extends Filter> filterClass) {
+    DefaultFilter(Class<? extends Filter> filterClass, Supplier<? extends Filter> supplier) {
         this.filterClass = filterClass;
+        this.supplier = supplier;
     }
 
     public Filter newInstance() {
-        return (Filter) ClassUtils.newInstance(this.filterClass);
+        return this.supplier.get();
     }
 
     public Class<? extends Filter> getFilterClass() {

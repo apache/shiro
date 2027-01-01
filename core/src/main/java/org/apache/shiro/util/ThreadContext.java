@@ -92,6 +92,7 @@ public abstract class ThreadContext {
      */
     public static void setResources(Map<Object, Object> newResources) {
         if (CollectionUtils.isEmpty(newResources)) {
+            remove();
             return;
         }
         ensureResourcesInitialized();

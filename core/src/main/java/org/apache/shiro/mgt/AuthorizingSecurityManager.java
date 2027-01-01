@@ -27,6 +27,7 @@ import org.apache.shiro.lang.util.LifecycleUtils;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 
 /**
@@ -160,6 +161,11 @@ public abstract class AuthorizingSecurityManager extends AuthenticatingSecurityM
     public void checkPermissions(PrincipalCollection principals, Collection<Permission> permissions)
             throws AuthorizationException {
         this.authorizer.checkPermissions(principals, permissions);
+    }
+
+    @Override
+    public Set<String> getRoles(PrincipalCollection principals) {
+        return this.authorizer.getRoles(principals);
     }
 
     @Override

@@ -1,0 +1,4 @@
+org.apache.shiro.config.format.YamlConfigurationFormat
+org.apache.shiro.config.format.TomlConfigurationFormat
+org.apache.shiro.config.format.JsonConfigurationFormat
+org.apache.shiro.config.format.JsonConfigurationFormat$WithComments

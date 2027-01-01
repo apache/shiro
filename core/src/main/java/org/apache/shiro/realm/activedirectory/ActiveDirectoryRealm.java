@@ -128,7 +128,8 @@ public class ActiveDirectoryRealm extends AbstractLdapRealm {
     }
 
     protected AuthenticationInfo buildAuthenticationInfo(String username, char[] password) {
-        return new SimpleAuthenticationInfo(username, password, getName());
+        // copy, so that clearing the token does not alter the returned (and possibly cached) info
+        return new SimpleAuthenticationInfo(username, password.clone(), getName());
     }
 
 

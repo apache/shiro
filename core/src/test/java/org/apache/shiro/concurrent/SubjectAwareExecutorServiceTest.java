@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -55,6 +56,16 @@ public class SubjectAwareExecutorServiceTest extends SecurityManagerTestSupport 
             SubjectRunnable subjectRunnable = captor.getValue();
             assertNotNull(subjectRunnable);
         });
+    }
+
+    @Test
+    void setTargetExecutorAlsoSetsTargetExecutorService() {
+        ExecutorService mockExecutorService = mock(ExecutorService.class);
+        SubjectAwareExecutorService executor = new SubjectAwareExecutorService();
+        executor.setTargetExecutor(mockExecutorService);
+
+        executor.shutdown();
+        verify(mockExecutorService).shutdown();
     }
 
     private static final class DummyFuture<V> implements Future<V> {

@@ -28,6 +28,7 @@ import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.deleteCooki
 import static org.apache.shiro.ee.filters.FormResubmitSupportCookies.getCookieAge;
 import org.apache.shiro.crypto.CryptoException;
 import org.apache.shiro.ee.filters.Forms.FallbackPredicate;
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.getFormResubmitMaxSize;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isAnonymousFormResubmitDisabled;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isFormResubmitDisabled;
 import java.io.IOException;
@@ -89,12 +90,13 @@ public class FormResubmitSupport {
     static final String REBUILD_EXPIRED_VIEW = "org.apache.shiro.rebuild-expired-view";
     static final String FORM_DATA_CACHE = "org.apache.shiro.form-data-cache";
     static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
+    static final String SAME_ORIGIN = "same-origin";
     static final String ORIGIN = "Origin";
+    static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
     // encoded view state
     private static final String FACES_VIEW_STATE = "jakarta.faces.ViewState";
     private static final String FACES_PARTIAL_PREFIX = "jakarta.faces.partial.";
     private static final String FACES_BEHAVIOR_PREFIX = "jakarta.faces.behavior.";
-    private static final String FORM_URL_ENCODED = "application/x-www-form-urlencoded";
     private static final String UNLOAD_EVENT = "unload";
 
     static class HttpMethod {
@@ -116,22 +118,23 @@ public class FormResubmitSupport {
 
     static void savePostDataForResubmit(HttpServletRequest request, HttpServletResponse response, @NonNull String loginUrl) {
         if (isSavableForm(request) && isSecurityManagerTypeOf(getSecurityManager(), DefaultSecurityManager.class)) {
-            String postData = getPostData(request);
-            var cacheKey = UUID.randomUUID();
             DefaultSecurityManager dsm = getSecurityManager(DefaultSecurityManager.class);
             if (dsm.getCacheManager() != null) {
-                var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
-                var rememberMeManager = getRememberMeManager();
-                if (rememberMeManager != null && rememberMeManager.getCipherService() != null) {
-                    cache.put(cacheKey, rememberMeManager.getCipherService()
-                            .encrypt(postData.getBytes(StandardCharsets.UTF_8),
-                                    rememberMeManager.getEncryptionCipherKey()).getBytes());
-                } else {
-                    log.warn("Post-data was saved in plain text due to rememberMeManager not being available");
-                    cache.put(cacheKey, postData);
-                }
-                addCookie(response, request.getServletContext(), SHIRO_FORM_DATA_KEY,
-                        cacheKey.toString(), getCookieAge(request, dsm), true);
+                getPostData(request).ifPresent(postData -> {
+                    var cacheKey = UUID.randomUUID();
+                    var cache = dsm.getCacheManager().getCache(FORM_DATA_CACHE);
+                    var rememberMeManager = getRememberMeManager();
+                    if (rememberMeManager != null && rememberMeManager.getCipherService() != null) {
+                        cache.put(cacheKey, rememberMeManager.getCipherService()
+                                .encrypt(postData.getBytes(StandardCharsets.UTF_8),
+                                        rememberMeManager.getEncryptionCipherKey()).getBytes());
+                    } else {
+                        log.warn("Post-data was saved in plain text due to rememberMeManager not being available");
+                        cache.put(cacheKey, postData);
+                    }
+                    addCookie(response, request.getServletContext(), SHIRO_FORM_DATA_KEY,
+                            cacheKey.toString(), getCookieAge(request, dsm), true);
+                });
             } else {
                 log.warn("Shiro Cache manager is not configured, cannot store form data");
             }
@@ -185,9 +188,20 @@ public class FormResubmitSupport {
                 && httpRequest.getRequestedSessionId() != null;
     }
 
+    /**
+     * @return the form body, or empty if it is larger than the configured maximum and is not to be saved
+     */
     @SneakyThrows(IOException.class)
-    static String getPostData(ServletRequest request) {
-        return request.getReader().lines().collect(Collectors.joining());
+    static Optional<String> getPostData(HttpServletRequest request) {
+        int maxSize = getFormResubmitMaxSize(request.getServletContext());
+        var input = request.getInputStream();
+        byte[] postData = input.readNBytes(maxSize);
+        if (input.read() != -1) {
+            log.debug("Form data is larger than {} bytes, not saved", maxSize);
+            return Optional.empty();
+        }
+        return Optional.of(new String(postData, getFormCharset(request, request.getServletContext()))
+                .lines().collect(Collectors.joining()));
     }
 
     static String getSavedFormDataFromKey(@NonNull UUID savedFormDataKey, Consumer<Cache<Object, ?>> cacheConsumer) {
@@ -666,7 +680,7 @@ public class FormResubmitSupport {
     static boolean shouldSavePostData(HttpServletRequest request) {
         String secFetchSite = request.getHeader(SEC_FETCH_SITE);
         if (secFetchSite != null && !secFetchSite.isBlank()) {
-            return "same-origin".equalsIgnoreCase(secFetchSite.trim());
+            return SAME_ORIGIN.equalsIgnoreCase(secFetchSite.trim());
         }
 
         return originMatchesRequest(request, request.getHeader(ORIGIN));

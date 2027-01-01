@@ -24,6 +24,7 @@ import org.apache.shiro.config.Ini;
 import org.apache.shiro.env.BasicIniEnvironment;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.mgt.SecurityManager;
+import org.apache.shiro.realm.SimpleAccountRealm;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.support.DelegatingSubject;
 import org.apache.shiro.lang.util.LifecycleUtils;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.Serializable;
+import java.util.List;
 import java.util.concurrent.Callable;
 
 import static org.apache.shiro.env.BasicIniEnvironment.INI_REALM_NAME;
@@ -250,6 +252,19 @@ public class DelegatingSubjectTest {
         assertThat(postLoginSession.getAttribute("tenantId"))
                 .as("session attributes set before login must survive session rotation")
                 .isEqualTo("ACME");
+    }
+
+    @Test
+    void getRolesCombinesRolesFromAllRealms() {
+        var first = new SimpleAccountRealm("first");
+        first.addAccount("jsmith", "secret", "admin", "user");
+        var second = new SimpleAccountRealm("second");
+        second.addAccount("jsmith", "secret", "auditor");
+        var subject = new Subject.Builder(new DefaultSecurityManager(List.of(first, second))).buildSubject();
+
+        assertThat(subject.getRoles()).isEmpty();
+        subject.login(new UsernamePasswordToken("jsmith", "secret"));
+        assertThat(subject.getRoles()).containsExactlyInAnyOrder("admin", "user", "auditor");
     }
 
     @Test

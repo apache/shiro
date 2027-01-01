@@ -110,7 +110,7 @@ interface OpenBSDBase64 {
                 final byte c = in[pos];
 
                 final int bits;
-                if (c == '.' || c == '/' || (c >= 'A' && c <= 'z') || (c >= '0' && c <= '9')) {
+                if (c == '.' || c == '/' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
                     bits = DECODE_TABLE[c];
                 } else if (c == '\n' || c == '\r' || c == ' ' || c == '\t') {
                     continue;

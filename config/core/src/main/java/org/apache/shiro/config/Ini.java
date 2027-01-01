@@ -272,7 +272,7 @@ public final class Ini implements Map<String, Ini.Section> {
         } catch (IOException e) {
             throw new ConfigurationException(e);
         }
-        load(is);
+        putAll(ConfigurationFormats.load(resourcePath, is));
     }
 
     /**
@@ -577,7 +577,7 @@ public final class Ini implements Map<String, Ini.Section> {
             //find the number of backslashes at the end of the line.  If an even number, the
             //backslashes are considered escaped.  If an odd number, the line is considered continued on the next line
             int backslashCount = 0;
-            for (int i = length - 1; i > 0; i--) {
+            for (int i = length - 1; i >= 0; i--) {
                 if (line.charAt(i) == ESCAPE_TOKEN) {
                     backslashCount++;
                 } else {

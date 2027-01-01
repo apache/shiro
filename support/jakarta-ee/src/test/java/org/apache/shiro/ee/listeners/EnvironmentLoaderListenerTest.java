@@ -28,9 +28,11 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.omnifaces.util.Faces;
 
+import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.FORM_RESUBMIT_MAX_SIZE_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_DISABLE_SECURE_SESSION_COOKIE_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_ENABLE_URL_SESSION_TRACKING_PARAM;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.SHIRO_EE_SESSION_TRACKING_CONFIGURATION_DISABLED_PARAM;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -113,6 +115,14 @@ class EnvironmentLoaderListenerTest {
         listener.contextInitialized(new ServletContextEvent(context));
 
         verify(context).setSessionTrackingModes(Set.of(SessionTrackingMode.COOKIE, SessionTrackingMode.URL));
+    }
+
+    @Test
+    void negativeFormResubmitMaxSizeFailsDeployment() {
+        lenient().when(context.getInitParameter(FORM_RESUBMIT_MAX_SIZE_PARAM)).thenReturn("-1");
+        var event = new ServletContextEvent(context);
+        assertThatIllegalArgumentException().isThrownBy(() -> listener.contextInitialized(event))
+                .withMessageContaining(FORM_RESUBMIT_MAX_SIZE_PARAM);
     }
 
     private void assertSecureCookieEnforced() {

@@ -41,6 +41,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -236,6 +237,11 @@ public class DelegatingSubject implements Subject {
     public void checkPermissions(Collection<Permission> permissions) throws AuthorizationException {
         assertAuthzCheckPossible();
         securityManager.checkPermissions(getPrincipals(), permissions);
+    }
+
+    @Override
+    public Set<String> getRoles() {
+        return hasPrincipals() ? securityManager.getRoles(getPrincipals()) : Set.of();
     }
 
     @Override
