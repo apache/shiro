@@ -85,9 +85,8 @@ public interface HashService {
     String getDefaultAlgorithmName();
 
     /**
-     * Returns the various parameters that will be used when computing hashes.
-     * This method exists primarily to support Shiro 1.x password hashing
-     * strategies what may need salts, iteration counts, or other parameters.
+     * Returns the various parameters that will be used when computing password hashes,
+     * for example salts, iteration counts, or memory cost.
      * <br><br>
      * Each hashing algorithm may expect different parameters to be present in the returned map,
      * or ignore the parameters altogether.
@@ -102,15 +101,18 @@ public interface HashService {
     }
 
     /**
-     * Sets the various parameters that will be used when computing hashes.
+     * Sets the various parameters that will be used when computing password hashes.
      * <br><br>
-     * For example, if Shiro 1.x password hashing strategies are being used, this method
-     * may be used to supply salts, iteration counts, or other parameters.
+     * For example, {@code Argon2.iterations} and {@code Argon2.memoryKib} set the cost of Argon2,
+     * {@code BCrypt.cost} that of BCrypt, and {@code SimpleHash.iterations} that of message digests such as SHA-512.
+     * Values may be numbers or strings.
+     * <br><br>
+     * The {@code PasswordService} applies them to new passwords. {@link #computeHash(HashRequest)} only uses
+     * the parameters of its request.
      * <br><br>
      * Each hashing algorithm may expect different parameters to be present in the provided map,
      * or ignore the parameters altogether.
-     * Shiro 2.x built-in hashing algorithms will ignore these parameters, which is why
-     * the method is defined with an empty default implementation.
+     * The default implementation does nothing.
      * @see Parameters
      *
      * @param parameters the various parameters that will be used when computing hashes.

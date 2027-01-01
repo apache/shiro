@@ -34,9 +34,12 @@ import org.slf4j.LoggerFactory;
 
 import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.shiro.crypto.hash.SimpleHashProvider.Parameters.PARAMETER_ITERATIONS;
+import static org.apache.shiro.crypto.hash.SimpleHashProvider.Parameters.PARAMETER_SECRET_SALT;
 
 /**
  * Default implementation of the {@link PasswordService} interface that relies on an internal
@@ -54,6 +57,12 @@ public class DefaultPasswordService implements HashingPasswordService {
      * default hash algorithm.
      */
     public static final String DEFAULT_HASH_ALGORITHM = "argon2id";
+
+    /**
+     * Parameters that set the salt itself. They are never applied to new passwords, which would otherwise
+     * all share one salt. The algorithms are runtime dependencies, so their constants are not available here.
+     */
+    private static final Set<String> FIXED_SALT_PARAMETERS = Set.of("Argon2.salt", "BCrypt.salt");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultPasswordService.class);
 
@@ -149,10 +158,28 @@ public class DefaultPasswordService implements HashingPasswordService {
         }
     }
 
+    /**
+     * Creates the HashRequest for a new password, using the algorithm and the
+     * {@link HashService#getParameters() parameters} of the {@link #getHashService() hashService}.
+     *
+     * @param plaintext the plaintext to hash
+     * @return the HashRequest
+     */
     protected HashRequest createHashRequest(ByteSource plaintext) {
         return new HashRequest.Builder().setSource(plaintext)
                 .setAlgorithmName(getHashService().getDefaultAlgorithmName())
+                .withParameters(getNewHashParameters())
                 .build();
+    }
+
+    private Map<String, Object> getNewHashParameters() {
+        var parameters = new HashMap<>(getHashService().getParameters());
+        parameters.keySet().removeAll(FIXED_SALT_PARAMETERS);
+        if (!(hashFormat instanceof Shiro1CryptFormat)) {
+            //only the Shiro 1.x comparison applies the secret salt, any other hash would never match again
+            parameters.remove(PARAMETER_SECRET_SALT);
+        }
+        return parameters;
     }
 
     /**
