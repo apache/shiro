@@ -18,15 +18,9 @@
  */
 package org.apache.shiro.web.filter.authc;
 
-import org.apache.shiro.authc.AuthenticationToken;
-import org.apache.shiro.lang.codec.Base64;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
-
 
 /**
  * Requires the requesting user to be {@link org.apache.shiro.subject.Subject#isAuthenticated() authenticated} for the
@@ -48,7 +42,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * <li>The client then sends another request for the same resource with the following header:<br/>
  * <p><code>Authorization: Basic <em>Base64_encoded_username_and_password</em></code></p></li>
  * </ol>
- * The {@link #onAccessDenied(jakarta.servlet.ServletRequest, jakarta.servlet.ServletResponse)} method will
+ * The {@link #onAccessDenied(ServletRequest, ServletResponse)} method will
  * only be called if the subject making the request is not
  * {@link org.apache.shiro.subject.Subject#isAuthenticated() authenticated}
  *
@@ -58,57 +52,9 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 public class BasicHttpAuthenticationFilter extends HttpAuthenticationFilter {
 
-    /**
-     * This class's private logger.
-     */
-    private static final Logger LOGGER = LoggerFactory.getLogger(BasicHttpAuthenticationFilter.class);
-
-
     public BasicHttpAuthenticationFilter() {
         setAuthcScheme(HttpServletRequest.BASIC_AUTH);
         setAuthzScheme(HttpServletRequest.BASIC_AUTH);
-    }
-
-    /**
-     * Creates an AuthenticationToken for use during login attempt with the provided credentials in the http header.
-     * <p/>
-     * This implementation:
-     * <ol><li>acquires the username and password based on the request's
-     * {@link #getAuthzHeader(jakarta.servlet.ServletRequest) authorization header} via the
-     * {@link #getPrincipalsAndCredentials(String, jakarta.servlet.ServletRequest) getPrincipalsAndCredentials} method</li>
-     * <li>The return value of that method is converted to an <code>AuthenticationToken</code> via the
-     * {@link #createToken(String, String, jakarta.servlet.ServletRequest, jakarta.servlet.ServletResponse) createToken}
-     * method</li>
-     * <li>The created <code>AuthenticationToken</code> is returned.</li>
-     * </ol>
-     *
-     * @param request  incoming ServletRequest
-     * @param response outgoing ServletResponse (never used)
-     * @return the AuthenticationToken used to execute the login attempt
-     */
-    @Override
-    protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) {
-        String authorizationHeader = getAuthzHeader(request);
-        if (authorizationHeader == null || authorizationHeader.length() == 0) {
-            // Create an empty authentication token since there is no
-            // Authorization header.
-            return createToken("", "", request, response);
-        }
-
-        LOGGER.debug("Attempting to execute login with auth header");
-
-        String[] prinCred = getPrincipalsAndCredentials(authorizationHeader, request);
-        if (prinCred == null || prinCred.length < 2) {
-            // Create an authentication token with an empty password,
-            // since one hasn't been provided in the request.
-            String username = prinCred == null || prinCred.length == 0 ? "" : prinCred[0];
-            return createToken(username, "", request, response);
-        }
-
-        String username = prinCred[0];
-        String password = prinCred[1];
-
-        return createToken(username, password, request, response);
     }
 
     /**
@@ -122,20 +68,12 @@ public class BasicHttpAuthenticationFilter extends HttpAuthenticationFilter {
      * return decoded.split(":");</code>
      *
      * @param scheme  the {@link #getAuthcScheme() authcScheme} found in the request
-     *                {@link #getAuthzHeader(jakarta.servlet.ServletRequest) authzHeader}.  It is ignored by this implementation,
-     *                but available to overriding implementations should they find it useful.
+     *                {@link #getAuthzHeader(ServletRequest) authzHeader}.
      * @param encoded the Base64-encoded username:password value found after the scheme in the header
      * @return the username (index 0)/password (index 1) pair obtained from the encoded header data.
      */
     @Override
     protected String[] getPrincipalsAndCredentials(String scheme, String encoded) {
-        String decoded;
-        try {
-            decoded = Base64.decodeToString(encoded);
-        } catch (IllegalArgumentException e) {
-            LOGGER.debug("Unable to Base64 decode Basic authentication header", e);
-            return null;
-        }
-        return decoded.split(":", 2);
+        return super.getPrincipalsAndCredentials(scheme, encoded);
     }
 }

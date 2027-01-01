@@ -29,13 +29,31 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Requires the requesting user to be {@link org.apache.shiro.subject.Subject#isAuthenticated() authenticated} for the
  * request to continue, and if they're not, requires the user to login via the HTTP "Authentication"
  * header (e.g. BASIC, Bearer, etc.) Upon successful login, they're allowed to continue on to the requested resource/url.
+ * <p/>
+ * Multiple {@link HttpAuthenticationScheme}s can be configured via {@link #setSchemes(List) schemes} (for example in
+ * {@code shiro.ini}):
+ * <pre>
+ * [main]
+ * basic = org.apache.shiro.web.filter.authc.BasicHttpAuthenticationScheme
+ * bearer = org.apache.shiro.web.filter.authc.BearerHttpAuthenticationScheme
+ *
+ * authcHttp = org.apache.shiro.web.filter.authc.HttpAuthenticationFilter
+ * authcHttp.schemes = $basic, $bearer
+ *
+ * [urls]
+ * /api/** = authcHttp
+ * </pre>
+ * When no schemes are explicitly configured, HTTP Basic authentication ({@link BasicHttpAuthenticationScheme}) is used
+ * by default.
  * <p/>
  * The {@link #onAccessDenied(ServletRequest, ServletResponse)} method will
  * only be called if the subject making the request is not
@@ -46,7 +64,7 @@ import java.util.Set;
  * @see <a href="https://tools.ietf.org/html/rfc6750#section-2.1">OAuth2 Authorization Request Header Field</a>
  * @since 1.5
  */
-abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
+public class HttpAuthenticationFilter extends AuthenticatingFilter {
 
     /**
      * HTTP Authorization header, equal to <code>Authorization</code>
@@ -69,17 +87,30 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
      */
     private String applicationName = "application";
 
-    /**
-     * The authcScheme to look for in the <code>Authorization</code> header, defaults to <code>BASIC</code>
-     */
-    private String authcScheme;
-
-    /**
-     * The authzScheme value to look for in the <code>Authorization</code> header, defaults to <code>BASIC</code>
-     */
-    private String authzScheme;
-
     private boolean allowPreFlightRequests = true;
+
+    private String authcScheme = HttpServletRequest.BASIC_AUTH;
+
+    private String authzScheme = HttpServletRequest.BASIC_AUTH;
+
+    private List<HttpAuthenticationScheme> schemes = List.of();
+
+    public List<HttpAuthenticationScheme> getSchemes() {
+        return schemes;
+    }
+
+    /**
+     * Configures the authentication schemes evaluated in order for incoming requests and challenges.
+     * Can be set in {@code shiro.ini} as {@code filter.schemes = $basic, $bearer}.
+     *
+     * @since 3.1.0
+     */
+    public void setSchemes(List<HttpAuthenticationScheme> schemes) {
+        if (schemes == null || schemes.isEmpty()) {
+            throw new IllegalArgumentException("schemes must not be null or empty");
+        }
+        this.schemes = List.copyOf(schemes);
+    }
 
     /**
      * Returns the name to use in the ServletResponse's <b><code>WWW-Authenticate</code></b> header.
@@ -309,34 +340,31 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
     }
 
     /**
-     * Default implementation that returns <code>true</code> if the specified <code>authzHeader</code>
-     * starts with the same (case-insensitive) characters specified by the
-     * {@link #getAuthzScheme() authzScheme}, <code>false</code> otherwise.
-     * <p/>
-     * That is:
-     * <p/>
-     * <code>String authzScheme = getAuthzScheme().toLowerCase();<br/>
-     * return authzHeader.trim().toLowerCase().startsWith(authzScheme);</code>
+     * Default implementation that returns {@code true} if any configured {@link HttpAuthenticationScheme}
+     * {@link HttpAuthenticationScheme#supports(String) supports} the specified {@code authzHeader},
+     * {@code false} otherwise.
      *
      * @param authzHeader the 'Authorization' header value (guaranteed to be non-null if the
      *                    {@link #isLoginAttempt(ServletRequest, ServletResponse)} method is not overridden).
-     * @return <code>true</code> if the authzHeader value matches that configured as defined by
-     * the {@link #getAuthzScheme() authzScheme}.
+     * @return {@code true} if any configured scheme supports the header value.
      */
     protected boolean isLoginAttempt(String authzHeader) {
-        //SHIRO-415: use English Locale:
-        String authzScheme = getAuthzScheme().toLowerCase(Locale.ROOT);
-        return authzHeader.trim().toLowerCase(Locale.ROOT).startsWith(authzScheme);
+        return AuthorizationHeader.parse(authzHeader)
+                .filter(header -> schemes.isEmpty()
+                        ? header.scheme().equalsIgnoreCase(getAuthzScheme())
+                        : findScheme(header.scheme()).isPresent())
+                .isPresent();
+    }
+
+    private Optional<HttpAuthenticationScheme> findScheme(String schemeName) {
+        return schemes.stream()
+                .filter(scheme -> scheme.getName().equalsIgnoreCase(schemeName))
+                .findFirst();
     }
 
     /**
      * Builds the challenge for authorization by setting a HTTP <code>401</code> (Unauthorized) status as well as the
      * response's {@link #AUTHENTICATE_HEADER AUTHENTICATE_HEADER}.
-     * <p/>
-     * The header value constructed is equal to:
-     * <p/>
-     * <code>{@link #getAuthcScheme() getAuthcScheme()} + " realm=\""
-     *      + {@link #getApplicationName() getApplicationName()} + "\"";</code>
      *
      * @param request  incoming ServletRequest, ignored by this implementation
      * @param response outgoing ServletResponse
@@ -347,22 +375,19 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
 
         HttpServletResponse httpResponse = WebUtils.toHttp(response);
         httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        String authcHeader = getAuthcScheme() + " realm=\"" + getApplicationName() + "\"";
-        httpResponse.setHeader(AUTHENTICATE_HEADER, authcHeader);
+        String appName = getApplicationName();
+        if (schemes.isEmpty()) {
+            httpResponse.addHeader(AUTHENTICATE_HEADER, getAuthcScheme() + " realm=\"" + appName + "\"");
+        } else {
+            schemes.stream()
+                    .map(scheme -> scheme.getChallengeHeaderValue(appName))
+                    .forEach(header -> httpResponse.addHeader(AUTHENTICATE_HEADER, header));
+        }
         return false;
     }
 
     /**
      * Creates an AuthenticationToken for use during login attempt with the provided credentials in the http header.
-     * <p/>
-     * This implementation:
-     * <ol><li>acquires the username and password based on the request's
-     * {@link #getAuthzHeader(ServletRequest) authorization header} via the
-     * {@link #getPrincipalsAndCredentials(String, ServletRequest) getPrincipalsAndCredentials} method</li>
-     * <li>The return value of that method is converted to an <code>AuthenticationToken</code> via the
-     * {@link #createToken(String, String, ServletRequest, ServletResponse) createToken} method</li>
-     * <li>The created <code>AuthenticationToken</code> is returned.</li>
-     * </ol>
      *
      * @param request  incoming ServletRequest
      * @param response outgoing ServletResponse
@@ -371,9 +396,16 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
     @Override
     protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) {
         String authorizationHeader = getAuthzHeader(request);
-        if (authorizationHeader == null || authorizationHeader.length() == 0) {
-            // Create an empty authentication token since there is no
-            // Authorization header.
+        if (!schemes.isEmpty()) {
+            boolean rememberMe = isRememberMe(request);
+            String host = getHost(request);
+            return AuthorizationHeader.parse(authorizationHeader)
+                    .flatMap(header -> findScheme(header.scheme())
+                            .map(scheme -> scheme.createToken(header.credentials(), rememberMe, host)))
+                    .orElseGet(() -> schemes.get(0).createToken("", rememberMe, host));
+        }
+
+        if (authorizationHeader == null || authorizationHeader.isEmpty()) {
             return createToken("", "", request, response);
         }
 
@@ -381,16 +413,10 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
 
         String[] prinCred = getPrincipalsAndCredentials(authorizationHeader, request);
         if (prinCred == null || prinCred.length < 2) {
-            // Create an authentication token with an empty password,
-            // since one hasn't been provided in the request.
             String username = prinCred == null || prinCred.length == 0 ? "" : prinCred[0];
             return createToken(username, "", request, response);
         }
-
-        String username = prinCred[0];
-        String password = prinCred[1];
-
-        return createToken(username, password, request, response);
+        return createToken(prinCred[0], prinCred[1], request, response);
     }
 
     /**
@@ -407,14 +433,10 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
      * @see #getAuthzHeader(ServletRequest)
      */
     protected String[] getPrincipalsAndCredentials(String authorizationHeader, ServletRequest request) {
-        if (authorizationHeader == null) {
-            return null;
-        }
-        String[] authTokens = authorizationHeader.trim().split("\\s+", 2);
-        if (authTokens.length < 2) {
-            return null;
-        }
-        return getPrincipalsAndCredentials(authTokens[0], authTokens[1]);
+        return AuthorizationHeader.parse(authorizationHeader)
+                .filter(header -> !header.credentials().isEmpty())
+                .map(header -> getPrincipalsAndCredentials(header.scheme(), header.credentials()))
+                .orElse(null);
     }
 
     /**
@@ -425,5 +447,19 @@ abstract class HttpAuthenticationFilter extends AuthenticatingFilter {
      *               but available to overriding implementations should they find it useful.
      * @param value  the raw string value from the "Authorization" header.
      */
-    abstract String[] getPrincipalsAndCredentials(String scheme, String value);
+    protected String[] getPrincipalsAndCredentials(String scheme, String value) {
+        return BasicHttpAuthenticationScheme.decode(value)
+                .map(c -> new String[] {c.username(), c.password()})
+                .orElse(null);
+    }
+
+    private record AuthorizationHeader(String scheme, String credentials) {
+        static Optional<AuthorizationHeader> parse(String header) {
+            if (header == null || header.isBlank()) {
+                return Optional.empty();
+            }
+            String[] parts = header.trim().split("\\s+", 2);
+            return Optional.of(new AuthorizationHeader(parts[0], parts.length > 1 ? parts[1] : ""));
+        }
+    }
 }
