@@ -496,6 +496,7 @@
                                 <exclude>org.apache.shiro.subject.SimplePrincipalMap</exclude>
                                 <exclude>org.apache.shiro.cdi.ShiroSecurityInterceptor</exclude>
                                 <exclude>org.apache.shiro.config.ogdl.CommonsInterpolator#getConfigurationInterpolator()</exclude>
+                                <exclude>org.apache.shiro.ee.filters.FormResubmitSupport#getNativeSessionManager(org.apache.shiro.mgt.SecurityManager)</exclude>
                             </excludes>
                         </parameter>
                     </configuration>

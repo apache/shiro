@@ -13,7 +13,7 @@
  */
 package org.apache.shiro.ee.cdi;
 
-import static org.apache.shiro.ee.filters.FormResubmitSupport.getNativeSessionManager;
+import static org.apache.shiro.web.util.WebUtils.getNativeSessionManager;
 
 import java.io.Serial;
 import java.io.Serializable;

@@ -13,24 +13,19 @@
  */
 package org.apache.shiro.ee.filters;
 
-import static org.apache.shiro.ee.filters.FormResubmitSupport.getNativeSessionManager;
 import static org.apache.shiro.ee.listeners.EnvironmentLoaderListener.isFormResubmitSecureCookies;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import jakarta.servlet.ServletContext;
-import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Cookie Support methods
  */
-@Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @SuppressWarnings("HideUtilityClassConstructor")
 public class FormResubmitSupportCookies {
@@ -78,20 +73,5 @@ public class FormResubmitSupportCookies {
     static void deleteCookie(@NonNull HttpServletResponse response, ServletContext servletContext,
             @NonNull String cookieName, boolean useHostPrefix) {
         response.addCookie(newCookie(servletContext, cookieName, "tbd", 0, useHostPrefix));
-    }
-
-    static int getCookieAge(ServletRequest request, org.apache.shiro.mgt.SecurityManager securityManager) {
-        var nativeSessionManager = getNativeSessionManager(securityManager);
-        if (nativeSessionManager != null) {
-            return (int) Duration.ofMillis(nativeSessionManager.getGlobalSessionTimeout()).toSeconds();
-        } else {
-            try {
-                return (int) Duration.ofMinutes(request.getServletContext().getSessionTimeout()).toSeconds();
-            } catch (NoSuchMethodError noSuchMethodError) {
-                // Older servers (e.g. Jetty 9.x) do not support getSessionTimeout() at all
-                log.debug("ServletContext.getSessionTimeout() not supported", noSuchMethodError);
-                return (int) Duration.ofHours(1).toSeconds();
-            }
-        }
     }
 }

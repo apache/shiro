@@ -19,13 +19,15 @@
 package org.apache.shiro.web.util;
 
 import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.lang.util.StringUtils;
+import org.apache.shiro.mgt.SessionsSecurityManager;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.subject.support.DefaultSubjectContext;
-import org.apache.shiro.lang.util.StringUtils;
 import org.apache.shiro.web.env.EnvironmentLoader;
 import org.apache.shiro.web.env.WebEnvironment;
 import org.apache.shiro.web.filter.AccessControlFilter;
+import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
 import org.owasp.encoder.Encode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +59,13 @@ public final class WebUtils {
     public static final String SERVLET_RESPONSE_KEY = ServletResponse.class.getName() + "_SHIRO_THREAD_CONTEXT_KEY";
 
     public static final String ALLOW_BACKSLASH = "org.apache.shiro.web.ALLOW_BACKSLASH";
+
+    /**
+     * Enables saving pre-login {@code GET} requests in an encrypted cookie instead of creating a session.
+     *
+     * @since 3.1.0
+     */
+    public static final String SAVE_REQUEST_IN_COOKIE = "org.apache.shiro.web.SAVE_REQUEST_IN_COOKIE";
 
     /**
      * {@link org.apache.shiro.session.Session Session} key used to save a request and later restore it,
@@ -662,17 +671,61 @@ public final class WebUtils {
         session.setAttribute(SAVED_REQUEST_KEY, savedRequest);
     }
 
+    /**
+     * Saves the incoming request in an encrypted cookie when {@link #SAVE_REQUEST_IN_COOKIE} is enabled,
+     * falling back to session storage for {@code GET} requests when no cipher is available or the URL exceeds
+     * cookie size limits.
+     *
+     * @since 3.1.0
+     */
+    public static void saveRequest(ServletRequest request, ServletResponse response) {
+        if (Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE)
+                && request instanceof HttpServletRequest httpRequest
+                && response instanceof HttpServletResponse httpResponse) {
+            // Only GET requests are stored because redirectToSavedRequest only replays GET
+            if (!AccessControlFilter.GET_METHOD.equalsIgnoreCase(httpRequest.getMethod())
+                    || SavedRequestCookie.save(httpRequest, httpResponse)) {
+                return;
+            }
+        }
+        saveRequest(request);
+    }
+
     public static SavedRequest getAndClearSavedRequest(ServletRequest request) {
+        return Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE)
+                ? getAndClearSavedRequest(request, getHttpResponse(SecurityUtils.getSubject()))
+                : getAndClearSavedRequest(request, null);
+    }
+
+    /**
+     * Returns the saved request and clears both the cookie (when {@link #SAVE_REQUEST_IN_COOKIE} is enabled)
+     * and any existing session attribute.
+     *
+     * @since 3.1.0
+     */
+    public static SavedRequest getAndClearSavedRequest(ServletRequest request, ServletResponse response) {
         SavedRequest savedRequest = getSavedRequest(request);
-        if (savedRequest != null) {
+        boolean cookieMode = Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE);
+        if (cookieMode) {
+            SavedRequestCookie.clear(request, response);
+        }
+        if (savedRequest != null || cookieMode) {
             Subject subject = SecurityUtils.getSubject();
-            Session session = subject.getSession();
-            session.removeAttribute(SAVED_REQUEST_KEY);
+            Session session = subject.getSession(false);
+            if (session != null) {
+                session.removeAttribute(SAVED_REQUEST_KEY);
+            }
         }
         return savedRequest;
     }
 
     public static SavedRequest getSavedRequest(ServletRequest request) {
+        if (Boolean.getBoolean(SAVE_REQUEST_IN_COOKIE) && request instanceof HttpServletRequest httpRequest) {
+            SavedRequest cookieRequest = SavedRequestCookie.read(httpRequest).orElse(null);
+            if (cookieRequest != null) {
+                return cookieRequest;
+            }
+        }
         SavedRequest savedRequest = null;
         Subject subject = SecurityUtils.getSubject();
         Session session = subject.getSession(false);
@@ -680,6 +733,21 @@ public final class WebUtils {
             savedRequest = (SavedRequest) session.getAttribute(SAVED_REQUEST_KEY);
         }
         return savedRequest;
+    }
+
+    /**
+     * Returns the underlying {@link DefaultWebSessionManager} if native sessions are configured.
+     *
+     * @since 3.1.0
+     */
+    public static DefaultWebSessionManager getNativeSessionManager(org.apache.shiro.mgt.SecurityManager securityManager) {
+        org.apache.shiro.mgt.SecurityManager unwrapped =
+                SecurityUtils.unwrapSecurityManager(securityManager, org.apache.shiro.mgt.SecurityManager.class, type -> false);
+        if (unwrapped instanceof SessionsSecurityManager ssm
+                && ssm.getSessionManager() instanceof DefaultWebSessionManager manager) {
+            return manager;
+        }
+        return null;
     }
 
     /**
@@ -705,7 +773,7 @@ public final class WebUtils {
             throws IOException {
         String successUrl = null;
         boolean contextRelative = true;
-        SavedRequest savedRequest = WebUtils.getAndClearSavedRequest(request);
+        SavedRequest savedRequest = WebUtils.getAndClearSavedRequest(request, response);
         if (savedRequest != null && savedRequest.getMethod().equalsIgnoreCase(AccessControlFilter.GET_METHOD)) {
             successUrl = savedRequest.getRequestUrl();
             contextRelative = false;

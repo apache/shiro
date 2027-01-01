@@ -46,6 +46,12 @@ public class SavedRequest implements Serializable {
         this.requestURI = request.getRequestURI();
     }
 
+    SavedRequest(String method, String requestURI, String queryString) {
+        this.method = method;
+        this.requestURI = requestURI;
+        this.queryString = queryString;
+    }
+
     public String getMethod() {
         return method;
     }

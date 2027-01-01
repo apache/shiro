@@ -191,7 +191,11 @@ public abstract class AccessControlFilter extends PathMatchingFilter {
      * @throws IOException if an error occurs.
      */
     protected void saveRequestAndRedirectToLogin(ServletRequest request, ServletResponse response) throws IOException {
-        saveRequest(request);
+        if (Boolean.getBoolean(WebUtils.SAVE_REQUEST_IN_COOKIE)) {
+            WebUtils.saveRequest(request, response);
+        } else {
+            saveRequest(request);
+        }
         redirectToLogin(request, response);
     }
 
