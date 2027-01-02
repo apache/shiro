@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -205,7 +206,12 @@ class BCryptHash extends AbstractCryptHash {
                     this.getCost());
             BCryptHash other = fromString(cryptString);
 
-            return this.equals(other);
+            // Compare the recomputed hash in constant time: the equality of the password
+            // hinges solely on the hashed bytes (other is derived from this hash's own
+            // version, salt and cost), so a length-constant-time byte comparison avoids
+            // leaking timing. Mirrors SimpleHash/AbstractHash.equals and
+            // DefaultPasswordService.constantEquals, which already use MessageDigest.isEqual.
+            return MessageDigest.isEqual(this.getBytes(), other.getBytes());
         } catch (IllegalArgumentException illegalArgumentException) {
             // cannot recreate hash. Do not log password.
             LOG.warn("Cannot recreate a hash using the same parameters.", illegalArgumentException);

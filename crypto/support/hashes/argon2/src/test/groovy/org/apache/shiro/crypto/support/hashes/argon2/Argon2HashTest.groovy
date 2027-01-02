@@ -105,4 +105,17 @@ class Argon2HashTest {
         }
     }
 
+    @Test
+    void testMatchesPasswordRejectsWrongPassword() {
+        // given
+        def argon2String = '$argon2id$v=19$m=4096,t=3,p=4$MTIzNDU2Nzg5MDEyMzQ1Ng$bjcHqfb0LPHyS13eVaNcBga9LF12I3k34H5ULt2gyoI'
+        def argon2Hash = Argon2Hash.fromString argon2String
+
+        // when
+        def matchesWrong = argon2Hash.matchesPassword(new SimpleByteSource("not-the-password"))
+
+        // then
+        assertFalse matchesWrong
+    }
+
 }

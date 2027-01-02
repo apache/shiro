@@ -28,6 +28,7 @@ import java.security.SecureRandom
 import static java.lang.Math.pow
 import static org.assertj.core.api.Assertions.assertThatThrownBy
 import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertFalse
 import static org.junit.jupiter.api.Assertions.assertThrows
 import static org.junit.jupiter.api.Assertions.assertTrue
 
@@ -95,6 +96,19 @@ class BCryptHashTest {
 
         // then
         assertTrue matchesPassword
+    }
+
+    @Test
+    void testMatchesPasswordRejectsWrongPassword() {
+        // given
+        def expectedHashString = '$2y$10$7rOjsAf2U/AKKqpMpCIn6etuOXyQ86tp2Tn9xv6FyXl2T0QYc3.G.'
+        def bCryptHash = BCryptHash.fromString(expectedHashString)
+
+        // when
+        def matchesWrong = bCryptHash.matchesPassword(new SimpleByteSource("not-the-password"))
+
+        // then
+        assertFalse matchesWrong
     }
 
     @Test
