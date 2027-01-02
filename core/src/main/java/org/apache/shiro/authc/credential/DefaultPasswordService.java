@@ -96,7 +96,8 @@ public class DefaultPasswordService implements HashingPasswordService {
 
     @Override
     public String encryptPassword(Object plaintext) {
-        Hash hash = hashPassword(requireNonNull(plaintext));
+        Hash hash = hashFormat instanceof Shiro1CryptFormat && getSecretSalt() != null
+                ? hashPasswordWithSecretSalt(plaintext) : hashPassword(requireNonNull(plaintext));
         checkHashFormatDurability();
         return this.hashFormat.format(hash);
     }
@@ -109,6 +110,29 @@ public class DefaultPasswordService implements HashingPasswordService {
         }
         HashRequest request = createHashRequest(plaintextBytes);
         return hashService.computeHash(request);
+    }
+
+    /**
+     * Only the comparison of strings in the Shiro 1.x format applies the secret salt. A {@link Hash} does not know
+     * the secret salt and could not check the password itself, so {@link #hashPassword(Object)} does not use it.
+     */
+    private Hash hashPasswordWithSecretSalt(Object plaintext) {
+        ByteSource plaintextBytes = createByteSource(requireNonNull(plaintext));
+        if (plaintextBytes == null || plaintextBytes.isEmpty()) {
+            return null;
+        }
+        HashRequest request = createHashRequest(plaintextBytes);
+        var parameters = new HashMap<>(request.getParameters());
+        parameters.put(PARAMETER_SECRET_SALT, getSecretSalt());
+        return hashService.computeHash(new HashRequest.Builder().setSource(request.getSource())
+                .setAlgorithmName(request.getAlgorithmName().orElse(null))
+                .setSalt(request.getSalt().orElse(null))
+                .withParameters(parameters)
+                .build());
+    }
+
+    private Object getSecretSalt() {
+        return getHashService().getParameters().get(PARAMETER_SECRET_SALT);
     }
 
     @Override
@@ -175,10 +199,8 @@ public class DefaultPasswordService implements HashingPasswordService {
     private Map<String, Object> getNewHashParameters() {
         var parameters = new HashMap<>(getHashService().getParameters());
         parameters.keySet().removeAll(FIXED_SALT_PARAMETERS);
-        if (!(hashFormat instanceof Shiro1CryptFormat)) {
-            //only the Shiro 1.x comparison applies the secret salt, any other hash would never match again
-            parameters.remove(PARAMETER_SECRET_SALT);
-        }
+        //a hash does not know the secret salt, see hashPasswordWithSecretSalt
+        parameters.remove(PARAMETER_SECRET_SALT);
         return parameters;
     }
 

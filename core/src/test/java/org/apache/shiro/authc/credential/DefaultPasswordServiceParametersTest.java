@@ -18,6 +18,8 @@
  */
 package org.apache.shiro.authc.credential;
 
+import org.apache.shiro.authc.SimpleAuthenticationInfo;
+import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.crypto.hash.DefaultHashService;
 import org.apache.shiro.crypto.hash.Hash;
 import org.apache.shiro.crypto.hash.SimpleHashProvider;
@@ -131,6 +133,23 @@ class DefaultPasswordServiceParametersTest {
         assertThat(saved).startsWith("$shiro1$SHA-256$" + ITERATIONS + "$");
         assertThat(service.passwordsMatch(PASSWORD, saved)).isTrue();
         assertThat(service.passwordsMatch("wrong", saved)).isFalse();
+    }
+
+    @Test
+    void hashObjectsMatchWithoutTheSecretSalt() {
+        // PasswordMatcher lets the hash itself check the password, and the hash does not know the secret salt
+        var service = passwordService("SHA-256", Map.of(
+                "SimpleHash.secretSalt", base64("pepper"), "SimpleHash.iterations", ITERATIONS));
+        service.setHashFormat(new Shiro1CryptFormat());
+        var matcher = new PasswordMatcher();
+        matcher.setPasswordService(service);
+
+        Hash hash = service.hashPassword(PASSWORD);
+        var info = new SimpleAuthenticationInfo("user", hash, "realm");
+
+        assertThat(hash.getIterations()).isEqualTo(ITERATIONS);
+        assertThat(matcher.doCredentialsMatch(new UsernamePasswordToken("user", PASSWORD), info)).isTrue();
+        assertThat(matcher.doCredentialsMatch(new UsernamePasswordToken("user", "wrong"), info)).isFalse();
     }
 
     @Test
