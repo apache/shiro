@@ -136,7 +136,7 @@ public class Argon2HashProvider implements HashSpi {
         @SuppressWarnings("checkstyle:MagicNumber")
         private Optional<Integer> intOrEmpty(Object maybeInt, String parameterName) {
             try {
-                return Optional.of(Integer.parseInt((String) maybeInt, 10));
+                return Optional.of(Integer.parseInt(maybeInt.toString().trim(), 10));
             } catch (NumberFormatException numberFormatException) {
                 String message = String.format(
                         Locale.ENGLISH,

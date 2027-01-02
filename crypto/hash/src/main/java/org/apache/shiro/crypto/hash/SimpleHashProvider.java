@@ -22,6 +22,8 @@ package org.apache.shiro.crypto.hash;
 import org.apache.shiro.crypto.hash.format.Shiro1CryptFormat;
 import org.apache.shiro.lang.util.ByteSource;
 import org.apache.shiro.lang.util.SimpleByteSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.Base64;
@@ -40,6 +42,8 @@ import static java.util.stream.Collectors.toSet;
  * @since 2.0
  */
 public class SimpleHashProvider implements HashSpi {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SimpleHashProvider.class);
 
     private static final Set<String> IMPLEMENTED_ALGORITHMS = Arrays.stream(new String[] {
                     Sha256Hash.ALGORITHM_NAME,
@@ -147,17 +151,16 @@ public class SimpleHashProvider implements HashSpi {
         protected int getIterations(HashRequest request) {
             Object parameterIterations = request.getParameters().getOrDefault(Parameters.PARAMETER_ITERATIONS, 0);
 
-            if (!(parameterIterations instanceof Integer)) {
+            final int iterations;
+            try {
+                iterations = Integer.parseInt(parameterIterations.toString().trim());
+            } catch (NumberFormatException numberFormatException) {
+                LOG.warn("Expected Integer for parameter {}, but {} is not parsable.",
+                        Parameters.PARAMETER_ITERATIONS, parameterIterations, numberFormatException);
                 return Parameters.DEFAULT_ITERATIONS;
             }
 
-            final int iterations = Math.max(0, (Integer) parameterIterations);
-
-            if (iterations < 1) {
-                return Parameters.DEFAULT_ITERATIONS;
-            }
-
-            return iterations;
+            return iterations < 1 ? Parameters.DEFAULT_ITERATIONS : iterations;
         }
 
         /**

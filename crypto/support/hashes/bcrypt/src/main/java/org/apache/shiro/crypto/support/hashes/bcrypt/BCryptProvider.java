@@ -88,7 +88,7 @@ public class BCryptProvider implements HashSpi {
         private int getCost(HashRequest hashRequest) {
             final Map<String, Object> parameters = hashRequest.getParameters();
             final Optional<String> optCostStr = Optional.ofNullable(parameters.get(Parameters.PARAMETER_COST))
-                    .map(obj -> (String) obj);
+                    .map(obj -> obj.toString().trim());
 
             if (optCostStr.isEmpty()) {
                 return BCryptHash.DEFAULT_COST;
