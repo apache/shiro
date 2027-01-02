@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.Serial;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64.Encoder;
@@ -305,7 +306,12 @@ class Argon2Hash extends AbstractCryptHash {
                     this.parallelism,
                     this.getBytes().length * 8);
 
-            return this.equals(compare);
+            // Compare the recomputed hash in constant time: the equality of the password
+            // hinges solely on the hashed bytes (compare is derived from this hash's own
+            // algorithm, version, salt and parameters), so a length-constant-time byte
+            // comparison avoids leaking timing. Mirrors SimpleHash/AbstractHash.equals and
+            // DefaultPasswordService.constantEquals, which already use MessageDigest.isEqual.
+            return MessageDigest.isEqual(this.getBytes(), compare.getBytes());
         } catch (IllegalArgumentException illegalArgumentException) {
             // cannot recreate hash. Do not log password.
             LOG.warn("Cannot recreate a hash using the same parameters.", illegalArgumentException);
