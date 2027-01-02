@@ -19,9 +19,11 @@
 package org.apache.shiro.crypto.hash;
 
 import java.security.SecureRandom;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Default implementation of the {@link HashService} interface, supporting a customizable hash algorithm name.
@@ -43,6 +45,14 @@ import java.util.Random;
  * @since 1.2
  */
 public class DefaultHashService implements ConfigurableHashService {
+
+    /**
+     * Parameters that are only applied when they are part of the request. A fixed salt would be shared by all
+     * hashes. The secret salt is not stored with the hash, so {@link Hash#matchesPassword} could not verify it.
+     * Argon2 and BCrypt are runtime dependencies, so their constants are not available here.
+     */
+    private static final Set<String> REQUEST_ONLY_PARAMETERS = Set.of(
+            "Argon2.salt", "BCrypt.salt", SimpleHashProvider.Parameters.PARAMETER_SECRET_SALT);
 
     private final Random random;
 
@@ -76,7 +86,9 @@ public class DefaultHashService implements ConfigurableHashService {
      * <li>Use the combined value as the salt used during hash computation</li>
      * </ol>
      * </li>
-     * <li>
+     * </ul>
+     * The {@link #getParameters() parameters} of this service are used for every parameter that the request does not
+     * set itself, except for fixed and secret salts, which are only taken from the request.
      *
      * @param request the request to process
      * @return the response containing the result of the hash computation, as well as any hash salt used that should be
@@ -94,12 +106,26 @@ public class DefaultHashService implements ConfigurableHashService {
         if (kdfHash.isPresent()) {
             HashSpi hashSpi = kdfHash.get();
 
-            return hashSpi.newHashFactory(random).generate(request);
+            return hashSpi.newHashFactory(random).generate(withServiceParameters(request));
         }
 
         throw new UnsupportedOperationException("Cannot create a hash with the given algorithm: " + algorithmName);
     }
 
+    private HashRequest withServiceParameters(HashRequest request) {
+        var merged = new HashMap<>(getParameters());
+        merged.keySet().removeAll(REQUEST_ONLY_PARAMETERS);
+        if (merged.isEmpty()) {
+            return request;
+        }
+        merged.putAll(request.getParameters());
+
+        return new HashRequest.Builder().setSource(request.getSource())
+                .setSalt(request.getSalt().orElse(null))
+                .setAlgorithmName(request.getAlgorithmName().orElse(null))
+                .withParameters(merged)
+                .build();
+    }
 
     protected String getAlgorithmName(HashRequest request) {
         return request.getAlgorithmName().orElseGet(this::getDefaultAlgorithmName);

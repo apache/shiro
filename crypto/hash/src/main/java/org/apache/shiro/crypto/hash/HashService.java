@@ -107,8 +107,8 @@ public interface HashService {
      * {@code BCrypt.cost} that of BCrypt, and {@code SimpleHash.iterations} that of message digests such as SHA-512.
      * Values may be numbers or strings.
      * <br><br>
-     * The {@code PasswordService} applies them to new passwords. {@link #computeHash(HashRequest)} only uses
-     * the parameters of its request.
+     * {@link DefaultHashService} applies them to every request that does not set the same parameter itself.
+     * Fixed and secret salts are only taken from the request.
      * <br><br>
      * Each hashing algorithm may expect different parameters to be present in the provided map,
      * or ignore the parameters altogether.

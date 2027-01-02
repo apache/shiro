@@ -34,12 +34,9 @@ import org.slf4j.LoggerFactory;
 
 import java.security.MessageDigest;
 import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.shiro.crypto.hash.SimpleHashProvider.Parameters.PARAMETER_ITERATIONS;
-import static org.apache.shiro.crypto.hash.SimpleHashProvider.Parameters.PARAMETER_SECRET_SALT;
 
 /**
  * Default implementation of the {@link PasswordService} interface that relies on an internal
@@ -57,12 +54,6 @@ public class DefaultPasswordService implements HashingPasswordService {
      * default hash algorithm.
      */
     public static final String DEFAULT_HASH_ALGORITHM = "argon2id";
-
-    /**
-     * Parameters that set the salt itself. They are never applied to new passwords, which would otherwise
-     * all share one salt. The algorithms are runtime dependencies, so their constants are not available here.
-     */
-    private static final Set<String> FIXED_SALT_PARAMETERS = Set.of("Argon2.salt", "BCrypt.salt");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultPasswordService.class);
 
@@ -96,8 +87,7 @@ public class DefaultPasswordService implements HashingPasswordService {
 
     @Override
     public String encryptPassword(Object plaintext) {
-        Hash hash = hashFormat instanceof Shiro1CryptFormat && getSecretSalt() != null
-                ? hashPasswordWithSecretSalt(plaintext) : hashPassword(requireNonNull(plaintext));
+        Hash hash = hashPassword(requireNonNull(plaintext));
         checkHashFormatDurability();
         return this.hashFormat.format(hash);
     }
@@ -110,29 +100,6 @@ public class DefaultPasswordService implements HashingPasswordService {
         }
         HashRequest request = createHashRequest(plaintextBytes);
         return hashService.computeHash(request);
-    }
-
-    /**
-     * Only the comparison of strings in the Shiro 1.x format applies the secret salt. A {@link Hash} does not know
-     * the secret salt and could not check the password itself, so {@link #hashPassword(Object)} does not use it.
-     */
-    private Hash hashPasswordWithSecretSalt(Object plaintext) {
-        ByteSource plaintextBytes = createByteSource(requireNonNull(plaintext));
-        if (plaintextBytes == null || plaintextBytes.isEmpty()) {
-            return null;
-        }
-        HashRequest request = createHashRequest(plaintextBytes);
-        var parameters = new HashMap<>(request.getParameters());
-        parameters.put(PARAMETER_SECRET_SALT, getSecretSalt());
-        return hashService.computeHash(new HashRequest.Builder().setSource(request.getSource())
-                .setAlgorithmName(request.getAlgorithmName().orElse(null))
-                .setSalt(request.getSalt().orElse(null))
-                .withParameters(parameters)
-                .build());
-    }
-
-    private Object getSecretSalt() {
-        return getHashService().getParameters().get(PARAMETER_SECRET_SALT);
     }
 
     @Override
@@ -182,26 +149,10 @@ public class DefaultPasswordService implements HashingPasswordService {
         }
     }
 
-    /**
-     * Creates the HashRequest for a new password, using the algorithm and the
-     * {@link HashService#getParameters() parameters} of the {@link #getHashService() hashService}.
-     *
-     * @param plaintext the plaintext to hash
-     * @return the HashRequest
-     */
     protected HashRequest createHashRequest(ByteSource plaintext) {
         return new HashRequest.Builder().setSource(plaintext)
                 .setAlgorithmName(getHashService().getDefaultAlgorithmName())
-                .withParameters(getNewHashParameters())
                 .build();
-    }
-
-    private Map<String, Object> getNewHashParameters() {
-        var parameters = new HashMap<>(getHashService().getParameters());
-        parameters.keySet().removeAll(FIXED_SALT_PARAMETERS);
-        //a hash does not know the secret salt, see hashPasswordWithSecretSalt
-        parameters.remove(PARAMETER_SECRET_SALT);
-        return parameters;
     }
 
     /**

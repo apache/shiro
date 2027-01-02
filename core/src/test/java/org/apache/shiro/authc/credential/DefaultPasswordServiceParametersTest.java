@@ -22,6 +22,7 @@ import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.crypto.hash.DefaultHashService;
 import org.apache.shiro.crypto.hash.Hash;
+import org.apache.shiro.crypto.hash.HashRequest;
 import org.apache.shiro.crypto.hash.SimpleHashProvider;
 import org.apache.shiro.crypto.hash.format.Shiro1CryptFormat;
 import org.junit.jupiter.api.Test;
@@ -123,24 +124,10 @@ class DefaultPasswordServiceParametersTest {
     }
 
     @Test
-    void secretSaltIsUsedInTheShiro1Format() {
+    void newHashesMatchWithASecretSalt() {
+        // the hash itself checks the password and does not know the secret salt, so new hashes do not use it
         var service = passwordService("SHA-256", Map.of(
                 "SimpleHash.secretSalt", base64("pepper"), "SimpleHash.iterations", ITERATIONS));
-        service.setHashFormat(new Shiro1CryptFormat());
-
-        String saved = service.encryptPassword(PASSWORD);
-
-        assertThat(saved).startsWith("$shiro1$SHA-256$" + ITERATIONS + "$");
-        assertThat(service.passwordsMatch(PASSWORD, saved)).isTrue();
-        assertThat(service.passwordsMatch("wrong", saved)).isFalse();
-    }
-
-    @Test
-    void hashObjectsMatchWithoutTheSecretSalt() {
-        // PasswordMatcher lets the hash itself check the password, and the hash does not know the secret salt
-        var service = passwordService("SHA-256", Map.of(
-                "SimpleHash.secretSalt", base64("pepper"), "SimpleHash.iterations", ITERATIONS));
-        service.setHashFormat(new Shiro1CryptFormat());
         var matcher = new PasswordMatcher();
         matcher.setPasswordService(service);
 
@@ -148,18 +135,36 @@ class DefaultPasswordServiceParametersTest {
         var info = new SimpleAuthenticationInfo("user", hash, "realm");
 
         assertThat(hash.getIterations()).isEqualTo(ITERATIONS);
+        assertThat(service.passwordsMatch(PASSWORD, hash)).isTrue();
         assertThat(matcher.doCredentialsMatch(new UsernamePasswordToken("user", PASSWORD), info)).isTrue();
         assertThat(matcher.doCredentialsMatch(new UsernamePasswordToken("user", "wrong"), info)).isFalse();
     }
 
     @Test
-    void secretSaltIsNotUsedWhereItCannotBeVerified() {
-        // outside the Shiro1 format, the hash itself checks the password and does not know the secret salt
+    void existingShiro1HashesMatchWithTheSecretSalt() {
         var service = passwordService("SHA-256", Map.of("SimpleHash.secretSalt", base64("pepper")));
+        service.setHashFormat(new Shiro1CryptFormat());
+        Hash existing = service.getHashService().computeHash(new HashRequest.Builder().setSource(PASSWORD)
+                .setAlgorithmName("SHA-256")
+                .addParameter("SimpleHash.secretSalt", base64("pepper"))
+                .addParameter("SimpleHash.iterations", ITERATIONS)
+                .build());
 
-        Hash hash = service.hashPassword(PASSWORD);
+        String saved = new Shiro1CryptFormat().format(existing);
 
-        assertThat(service.passwordsMatch(PASSWORD, hash)).isTrue();
+        assertThat(saved).startsWith("$shiro1$SHA-256$" + ITERATIONS + "$");
+        assertThat(service.passwordsMatch(PASSWORD, saved)).isTrue();
+        assertThat(service.passwordsMatch("wrong", saved)).isFalse();
+    }
+
+    @Test
+    void parametersOfTheRequestTakePrecedence() {
+        var hashService = passwordService("SHA-256", Map.of("SimpleHash.iterations", ITERATIONS)).getHashService();
+        var request = new HashRequest.Builder().setSource(PASSWORD);
+
+        assertThat(hashService.computeHash(request.build()).getIterations()).isEqualTo(ITERATIONS);
+        request.addParameter("SimpleHash.iterations", ITERATIONS + 1);
+        assertThat(hashService.computeHash(request.build()).getIterations()).isEqualTo(ITERATIONS + 1);
     }
 
     private static DefaultPasswordService passwordService(String algorithmName, Map<String, Object> parameters) {
